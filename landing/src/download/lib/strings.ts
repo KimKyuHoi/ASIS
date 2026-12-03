@@ -9,7 +9,7 @@ type DownloadStrings = {
   /** "지금까지 {n}명이 설치" — 집계 서버 값이 있을 때 다운로드 수 대신 보인다. */
   installsPrefix: string
   installsSuffix: string
-  /** " · 이번 달 {n}명이 사용 중" */
+  /** " · 최근 30일 {n}명이 사용 중" — 워커 active30d 는 달력 월이 아닌 최근 30일 */
   activePrefix: string
   activeSuffix: string
   reqScreen: string
@@ -26,7 +26,7 @@ export const DOWNLOAD_STRINGS = defineDict<DownloadStrings>({
     countSuffix: '회 다운로드됨',
     installsPrefix: '지금까지 ',
     installsSuffix: '명이 설치',
-    activePrefix: ' · 이번 달 ',
+    activePrefix: ' · 최근 30일 ',
     activeSuffix: '명이 사용 중',
     reqScreen: 'macOS 13 Ventura 이상',
     reqArch: 'Apple Silicon & Intel',
@@ -46,7 +46,7 @@ export const DOWNLOAD_STRINGS = defineDict<DownloadStrings>({
     installsPrefix: '',
     installsSuffix: ' installs and counting',
     activePrefix: ' · ',
-    activeSuffix: ' active this month',
+    activeSuffix: ' active in the last 30 days',
     reqScreen: 'macOS 13 Ventura or later',
     reqArch: 'Apple Silicon & Intel',
     reqPermission: 'Screen Recording permission',
