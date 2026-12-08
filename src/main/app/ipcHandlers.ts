@@ -23,6 +23,7 @@ import {
   trayManager,
 } from './managers';
 import { openInEditor } from './captureFlows';
+import { registerSelectionAspectIpc } from '../windows/selectionAspect';
 
 /**
  * 앱 전체 lifecycle 동안 유효한 IPC 핸들러 — 환경설정·히스토리·변경 이력·클립보드.
@@ -31,6 +32,7 @@ import { openInEditor } from './captureFlows';
 export function registerIpcHandlers(): void {
   registerSettingsIpc();
   registerHistoryIpc();
+  registerSelectionAspectIpc();
 
   // 변경 이력 IPC — 번들 노트(release-notes/) + GitHub Releases.
   ipcMain.handle('patch-history:list', () => fetchPatchNotes());

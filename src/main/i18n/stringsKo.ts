@@ -23,11 +23,14 @@ export const ko = {
     imageStudio: '이미지 스튜디오…',
     stepGuideStop: '스텝 가이드 녹화 정지',
     scrollCaptureStop: '스크롤 캡처 정지',
+    compareCapture: '전후 비교 캡처…',
+    compareCaptureAfter: '전후 비교 — After 찍기',
     recordingNames: {
       gif: 'GIF 녹화',
       video: '화면 녹화',
       stepGuide: '스텝 가이드 녹화',
       scrollCapture: '스크롤 캡처',
+      compareCapture: '전후 비교 캡처',
     } satisfies Record<RunningFeature, string>,
     clipboardPin: '클립보드를 핀으로',
     disableClickThrough: '모든 핀 클릭 통과 해제',
@@ -78,6 +81,7 @@ export const ko = {
       history: '캡처 히스토리',
       openSettings: '환경설정',
       gifStudio: 'GIF 스튜디오',
+      compareCapture: '전후 비교 캡처',
     } satisfies Record<HotkeyKey, string>,
     invalidRepaired: (name: string) =>
       `${name} — 저장된 단축키 값이 손상되어 해제했습니다. 환경설정에서 다시 지정해 주세요.`,
@@ -117,6 +121,14 @@ export const ko = {
     recordFailed: (message: string) => `GIF 녹화 실패: ${message}`,
     startFailed: (message: string) => `GIF 시작 실패: ${message}`,
   },
+  compare: {
+    label: '전후 비교 캡처',
+    reviewTitle: '전후 비교',
+    sizeMismatch: 'Before 와 After 의 크기가 달라 비교할 수 없습니다. 디스플레이 배율·배치를 바꾸지 말고 다시 시도해 주세요.',
+    composeFailed: '비교 이미지를 만들지 못했습니다.',
+    failed: (message: string) => `전후 비교 캡처 실패: ${message}`,
+    editorFailed: (message: string) => `전후 비교 결과를 에디터로 열지 못했습니다: ${message}`,
+  },
   gifStudio: {
     openFailed: (message: string) => `GIF 스튜디오를 열지 못했습니다: ${message}`,
   },
@@ -138,6 +150,10 @@ export const ko = {
     readFailed: '파일을 읽지 못했습니다.',
     unsupported: '지원하지 않는 이미지 형식이거나 손상된 파일입니다.',
     tooLarge: '이미지가 너무 큽니다 (최대 200MB, 한 변 16384px).',
+    closeConfirmTitle: '저장하지 않은 편집이 있습니다',
+    closeConfirmBody: '다른 기능을 시작하려면 이미지 스튜디오를 닫아야 합니다. 닫으면 넣은 주석이 사라집니다.',
+    discardAndClose: '저장하지 않고 닫기',
+    cancel: '취소',
   },
   video: {
     stopping: '화면 녹화 정지 중…',
@@ -154,6 +170,14 @@ export const ko = {
       noScreenInput: '이 화면은 녹화 장치 목록에 없습니다. 디스플레이를 다시 연결한 뒤 시도해 주세요.',
       saveFailed: (tempPath: string) =>
         `녹화 파일을 저장하지 못했습니다. 원본은 여기에 남아 있습니다: ${tempPath}`,
+    },
+    audio: {
+      micDenied: '마이크 권한이 없어 소리 없이 녹화합니다. 시스템 설정 › 개인정보 보호 및 보안 › 마이크에서 ASIS 를 허용해 주세요.',
+      noMicDevice: '사용할 수 있는 마이크(오디오 입력 장치)가 없어 마이크 소리 없이 녹화합니다.',
+      micRetry: '마이크를 켠 채 녹화를 시작하지 못해 마이크 소리 없이 다시 시작했습니다.',
+      systemStartFailed: '시스템 오디오를 녹음하지 못해 시스템 소리 없이 녹화합니다 (macOS 13 이상·화면 녹화 권한 필요).',
+      systemLost: '시스템 오디오가 기록되지 않아 시스템 소리 없이 저장합니다.',
+      muxFailed: '시스템 오디오를 영상에 합치지 못해 시스템 소리 없이 저장합니다.',
     },
   },
   scroll: {

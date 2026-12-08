@@ -31,6 +31,7 @@ export type TrayMenuHandlers = {
   onVideo: () => void;
   onRuler: () => void;
   onScrollCapture: () => void;
+  onCompareCapture: () => void;
   onStepGuide: () => void;
   onGifStudio: () => void;
   onClipboardPin: () => void;
@@ -171,6 +172,11 @@ export class TrayManager {
         recording === 'scrollCapture' ? t.scrollCaptureStop : t.scrollCapture,
         hotkeys.scrollCapture,
         handlers.onScrollCapture,
+      ),
+      hotkeyItem(
+        recording === 'compareCapture' ? t.compareCaptureAfter : t.compareCapture,
+        hotkeys.compareCapture,
+        handlers.onCompareCapture,
       ),
       { type: 'separator' },
 

@@ -1,6 +1,7 @@
 import ElectronStore from 'electron-store';
 import type { Language } from '../shared/i18n/language';
 import { DEFAULT_EDITOR_HOTKEYS, type EditorHotkeyConfig } from '../shared/editor-hotkeys';
+import { DEFAULT_ASPECT_CHOICE, isAspectChoice, type AspectChoice } from '../shared/selection-aspect';
 
 /**
  * 전역 단축키 — 값은 Electron accelerator 문자열.
@@ -23,6 +24,7 @@ export type HotkeyConfig = {
   history: string;
   openSettings: string;
   gifStudio: string;
+  compareCapture: string;
 };
 
 export type MiscConfig = {
@@ -46,15 +48,19 @@ export type MiscConfig = {
   /** 지연 캡처 카운트다운 시간(초). 1~10. */
   delayedCaptureSeconds: number;
   /**
-   * 이미지 캡처 후 동작. 'editor' = 에디터 열기, 'clipboard' = 바로 클립보드 복사.
+   * 이미지 캡처 후 동작. 'editor' = 에디터 열기, 'clipboard' = 바로 클립보드 복사,
+   * 'annotate' = 캡처한 자리에서 바로 주석 (영역·창 클릭 캡처만 — 위치를 모르는 전체화면·창 단축키
+   * 캡처는 에디터로 연다, app/annotateFlow.ts).
    * 저장값이 목록에 없으면(예: 제거된 'quickAccess') loadMisc 가 기본값으로 되돌린다.
    * 옛 autoOpenEditor(boolean)는 loadMisc 가 이 값으로 옮긴다.
    */
-  afterCapture: 'editor' | 'clipboard';
+  afterCapture: 'editor' | 'clipboard' | 'annotate';
   /** GIF·화면 녹화에 클릭 위치 파동 링 표시. */
   recordShowClicks: boolean;
   /** GIF·화면 녹화에 누른 단축키(⌘·⌃ 조합, esc·F 키) 배지 표시. 손쉬운 사용 권한 필요. */
   recordShowKeys: boolean;
+  recordMicrophone: boolean;
+  recordSystemAudio: boolean;
   /** 익명 사용 통계(무작위 설치 ID·앱 버전·macOS 버전)를 하루 한 번 보낼지 (telemetry/usagePing.ts). */
   shareUsageStats: boolean;
 };
@@ -76,6 +82,7 @@ export type Settings = {
   language: Language | '';
   /** 에디터 도구 전환 키(V/R/O …). '' = 해제. */
   editorHotkeys: EditorHotkeyConfig;
+  selectionAspect: AspectChoice;
 };
 
 const DEFAULT_HOTKEYS: HotkeyConfig = {
@@ -97,6 +104,7 @@ const DEFAULT_HOTKEYS: HotkeyConfig = {
   history: '',
   openSettings: '',
   gifStudio: '',
+  compareCapture: '',
 };
 
 const DEFAULT_MISC: MiscConfig = {
@@ -112,6 +120,8 @@ const DEFAULT_MISC: MiscConfig = {
   afterCapture: 'editor',
   recordShowClicks: false,
   recordShowKeys: false,
+  recordMicrophone: false,
+  recordSystemAudio: false,
   shareUsageStats: true,
 };
 
@@ -126,6 +136,7 @@ export const settingsStore = new ElectronStore<Settings>({
     lastUsagePingDay: '',
     language: '',
     editorHotkeys: DEFAULT_EDITOR_HOTKEYS,
+    selectionAspect: DEFAULT_ASPECT_CHOICE,
   },
 });
 
@@ -163,7 +174,7 @@ const MISC_ENUMS = {
   appearance: ['system', 'light', 'dark'],
   gifAfterRecord: ['editor', 'save', 'clipboard'],
   fullscreenScope: ['cursor', 'all'],
-  afterCapture: ['editor', 'clipboard'],
+  afterCapture: ['editor', 'clipboard', 'annotate'],
 } as const satisfies Partial<{ [K in keyof MiscConfig]: readonly MiscConfig[K][] }>;
 
 type MiscEnumKey = keyof typeof MISC_ENUMS;
@@ -194,6 +205,9 @@ export function loadMisc(): MiscConfig {
   if (saved.afterCapture === undefined && legacy.autoOpenEditor === false) {
     merged.afterCapture = 'clipboard';
   }
+  for (const key of ['recordMicrophone', 'recordSystemAudio'] as const) {
+    if (typeof merged[key] !== 'boolean') merged[key] = DEFAULT_MISC[key];
+  }
   // 손상된 열거형 값은 기본값으로 되돌린다(376131e 와 같은 유형의 시작 실패 방지).
   for (const key of Object.keys(MISC_ENUMS) as MiscEnumKey[]) {
     if (!isAllowed(key, merged[key])) Object.assign(merged, { [key]: DEFAULT_MISC[key] });
@@ -204,4 +218,9 @@ export function loadMisc(): MiscConfig {
 /** editorHotkeys 도 같은 이유로 DEFAULT_EDITOR_HOTKEYS 와 병합한다 (도구가 새로 추가될 때). */
 export function loadEditorHotkeys(): EditorHotkeyConfig {
   return { ...DEFAULT_EDITOR_HOTKEYS, ...settingsStore.get('editorHotkeys') };
+}
+
+export function loadSelectionAspect(): AspectChoice {
+  const stored: unknown = settingsStore.get('selectionAspect');
+  return isAspectChoice(stored) ? stored : DEFAULT_ASPECT_CHOICE;
 }

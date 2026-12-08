@@ -15,7 +15,7 @@ import {
   trayManager,
   videoRecorderWindow,
 } from './managers';
-import { rejectIfRecording, whenCaptureAllowed } from './captureFlows';
+import { OVERLAY_CLOSE_DELAY_MS, rejectIfRecording, whenCaptureAllowed } from './captureFlows';
 import { openInGifStudio } from './fileOpen';
 import { notifyError, notifyInfo } from './notify';
 
@@ -66,7 +66,7 @@ function selectRegionThen(
       if (selResult.kind !== 'selected') return;
       // 창을 선택해도 그 창의 rect 를 녹화한다(창 이동 미추적).
       const r = selResult.rect;
-      onSelected({ x: r.x, y: r.y, w: r.w, h: r.h });
+      setTimeout(() => onSelected({ x: r.x, y: r.y, w: r.w, h: r.h }), OVERLAY_CLOSE_DELAY_MS);
     },
     (err: unknown) => {
       console.error('[asis] 녹화 영역 선택 실패', err);
@@ -113,7 +113,11 @@ export const handleGif = (): void => {
 };
 
 function startVideoRecording(rect: RecordRect): void {
-  const showPromise = videoRecorderWindow.show(rect);
+  const misc = loadMisc();
+  const showPromise = videoRecorderWindow.show(rect, {
+    audio: { mic: misc.recordMicrophone, systemAudio: misc.recordSystemAudio },
+    onWarning: notifyError,
+  });
   trackRecording(rect, showPromise);
   if (videoRecorderWindow.isHidden()) notifyInfo(tMain().video.recording);
   showPromise.then(
@@ -142,7 +146,7 @@ export const handleVideo = (): void => {
   whenCaptureAllowed(() => {
     // 사용자가 영역을 고르는 동안 ffmpeg 장치 열거를 미리 끝내 둔다 —
     // 선택 완료 → 녹화 시작 사이의 -list_devices spawn(수백 ms) 제거.
-    warmAvfoundationIndices();
+    warmAvfoundationIndices(loadMisc().recordMicrophone);
     selectRegionThen(startVideoRecording, tMain().video.startFailed);
   });
 };

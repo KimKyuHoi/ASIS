@@ -15,6 +15,8 @@ export const DEFAULT_MISC: MiscConfig = {
   afterCapture: 'editor',
   recordShowClicks: false,
   recordShowKeys: false,
+  recordMicrophone: false,
+  recordSystemAudio: false,
   shareUsageStats: true,
 };
 
@@ -35,6 +37,7 @@ export const DEFAULT_HOTKEYS: HotkeyConfig = {
   history: HOTKEY_DISABLED,
   openSettings: HOTKEY_DISABLED,
   gifStudio: HOTKEY_DISABLED,
+  compareCapture: HOTKEY_DISABLED,
 };
 
 /** 설정 화면에 보이는 전역 단축키 순서. */
@@ -55,6 +58,7 @@ export const HOTKEY_FIELDS: (keyof HotkeyConfig)[] = [
   'history',
   'openSettings',
   'gifStudio',
+  'compareCapture',
 ];
 
 export const GIF_FPS_OPTIONS = [5, 10, 15, 20, 24, 30] as const;

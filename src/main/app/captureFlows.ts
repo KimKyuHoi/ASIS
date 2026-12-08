@@ -22,6 +22,7 @@ import {
   selectionOverlay,
 } from './managers';
 import { notifyError, notifyInfo } from './notify';
+import { openAnnotate } from './annotateFlow';
 
 /**
  * 이미지 캡처 흐름 — 영역 선택 → 캡처 → 에디터(또는 바로 복사).
@@ -33,7 +34,7 @@ import { notifyError, notifyInfo } from './notify';
  * 완전히 제거할 때까지 대기. 캡처 결과에 검은/흰 잔상이 남지 않도록 한다.
  * 200ms 면 NSPanel close + Space 재합성까지 안전 (사용자 인지 어려운 지연).
  */
-const OVERLAY_CLOSE_DELAY_MS = 200;
+export const OVERLAY_CLOSE_DELAY_MS = 200;
 
 /** 캡처 파일을 에디터로 연다 — 파일은 에디터가 닫힐 때 지운다. */
 const openEditor = (label: string, path: string): void => {
@@ -97,12 +98,21 @@ function copyCaptureToClipboard(label: string, path: string): void {
  * 캡처 → 에디터 → 클립보드 흐름 (권한 체크 없음 — 호출 전 체크 완료 가정).
  * 캡처 완료음은 screencapture 의 네이티브 셔터음이 캡처 시점에 재생한다(capture.ts soundArgs).
  */
-export const runCapture = (label: string, capture: () => Promise<CaptureResult>): void => {
+export const runCapture = (
+  label: string,
+  capture: () => Promise<CaptureResult>,
+  placement?: SelectionRect,
+): void => {
   capture().then(
     (result) => {
       if (result.kind !== 'success') return;
-      if (loadMisc().afterCapture === 'clipboard') {
+      const after = loadMisc().afterCapture;
+      if (after === 'clipboard') {
         copyCaptureToClipboard(label, result.path);
+        return;
+      }
+      if (after === 'annotate' && placement) {
+        openAnnotate(label, result.path, placement);
         return;
       }
       openEditor(label, result.path);
@@ -140,9 +150,14 @@ export function whenCaptureAllowed(run: () => void): void {
 }
 
 /** 캡처 → 에디터 → 클립보드 흐름 (권한 체크 포함). */
-export const handleCapture = (label: string, capture: () => Promise<CaptureResult>): void => {
+export const handleCapture = (
+  label: string,
+  capture: () => Promise<CaptureResult>,
+  placement?: SelectionRect,
+): void => {
+  if (rejectIfRunning()) return;
   whenCaptureAllowed(() => {
-    runCapture(label, capture);
+    runCapture(label, capture, placement);
   });
 };
 
@@ -170,7 +185,7 @@ export const handleRegionCapture = (): void => {
         // overlay close 후 macOS compositor 의 dim 잔상이 캡처에 들어가지
         // 않도록 OVERLAY_CLOSE_DELAY_MS 대기 후 screencapture 실행.
         setTimeout(() => {
-          handleCapture(tMain().capture.labelRegion, capture);
+          handleCapture(tMain().capture.labelRegion, capture, result.rect);
         }, OVERLAY_CLOSE_DELAY_MS);
       },
       (err: unknown) => notifyRegionSelectFailed(err, '영역 선택 오버레이 실패'),
@@ -203,7 +218,7 @@ export const handleDelayedRegion = (): void => {
       (result) => {
         if (result.kind !== 'selected') return;
         const capture = (): Promise<CaptureResult> => captureSelection(result.rect);
-        afterCountdown(() => runCapture(tMain().capture.labelRegion, capture));
+        afterCountdown(() => runCapture(tMain().capture.labelRegion, capture, result.rect));
       },
       (err: unknown) => notifyRegionSelectFailed(err, '지연 영역 선택 실패'),
     );

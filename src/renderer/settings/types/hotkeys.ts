@@ -19,4 +19,5 @@ export type HotkeyConfig = {
   history: string;
   openSettings: string;
   gifStudio: string;
+  compareCapture: string;
 };

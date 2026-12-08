@@ -10,4 +10,5 @@ export type RunningFeature =
   | 'gif' |
   'video' |
   'stepGuide' |
-  'scrollCapture';
+  'scrollCapture' |
+  'compareCapture';

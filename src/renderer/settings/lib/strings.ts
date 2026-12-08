@@ -19,7 +19,8 @@ type HotkeyKey =
   'closeAllPins' |
   'history' |
   'openSettings' |
-  'gifStudio';
+  'gifStudio' |
+  'compareCapture';
 
 /**
  * 환경설정 화면 문자열 사전.
@@ -43,6 +44,7 @@ export const settingsStrings = defineDict({
     afterCapture: '캡처 후',
     afterCaptureEditor: '에디터 열기',
     afterCaptureClipboard: '클립보드에 바로 복사',
+    afterCaptureAnnotate: '선택 영역에서 바로 주석',
     gifAfterRecord: 'GIF 녹화 후',
     gifAfterSave: '파일로 저장',
     gifAfterClipboard: '클립보드에 바로 복사',
@@ -50,6 +52,10 @@ export const settingsStrings = defineDict({
     recordShowClicks: '녹화에 클릭 위치 표시',
     recordShowKeys: '녹화에 누른 단축키 표시',
     recordShowKeysHint: '⌘·⌃ 조합과 esc·F 키만 표시하고 일반 타이핑은 남기지 않습니다. 손쉬운 사용 권한이 필요합니다.',
+    recordMicrophone: '화면 녹화에 마이크 소리 녹음',
+    recordMicrophoneHint: '기본 입력 장치로 녹음합니다. GIF 에는 소리가 들어가지 않습니다. 마이크 권한이 필요합니다.',
+    recordSystemAudio: '화면 녹화에 시스템 오디오 녹음',
+    recordSystemAudioHint: '브라우저 영상 소리처럼 Mac 에서 재생되는 소리를 함께 녹음합니다. macOS 13 이상, 화면 녹화 권한이 필요할 수 있습니다.',
     shareUsageStats: '익명 사용 통계 보내기',
     shareUsageStatsHint: '하루 한 번 무작위 설치 ID·앱 버전·macOS 버전만 보냅니다. 설치·사용자 수를 세는 데만 씁니다.',
     appearance: '화면 모드',
@@ -86,6 +92,7 @@ export const settingsStrings = defineDict({
       video: '화면 녹화',
       stepGuide: '스텝 가이드 녹화',
       scrollCapture: '스크롤 캡처',
+      compareCapture: '전후 비교 캡처',
     } satisfies Record<RunningFeature, string>,
     hotkeyLabels: {
       region: '영역 캡처',
@@ -104,6 +111,7 @@ export const settingsStrings = defineDict({
       history: '캡처 히스토리',
       openSettings: '환경설정 열기',
       gifStudio: 'GIF 스튜디오',
+      compareCapture: '전후 비교 캡처',
     } satisfies Record<HotkeyKey, string>,
     // 에디터 툴바 라벨(editor/lib/strings.ts 의 tool)과 같은 표기를 쓴다.
     editorToolLabels: {
@@ -135,6 +143,7 @@ export const settingsStrings = defineDict({
     afterCapture: 'After Capture',
     afterCaptureEditor: 'Open editor',
     afterCaptureClipboard: 'Copy to clipboard',
+    afterCaptureAnnotate: 'Annotate in place',
     gifAfterRecord: 'After GIF Recording',
     gifAfterSave: 'Save to file',
     gifAfterClipboard: 'Copy to clipboard',
@@ -142,6 +151,10 @@ export const settingsStrings = defineDict({
     recordShowClicks: 'Show clicks in recordings',
     recordShowKeys: 'Show pressed shortcuts in recordings',
     recordShowKeysHint: 'Only ⌘/⌃ combinations and esc/F keys are shown; regular typing is never recorded. Requires Accessibility permission.',
+    recordMicrophone: 'Record microphone in screen recordings',
+    recordMicrophoneHint: 'Uses the default input device. GIFs never include sound. Requires Microphone permission.',
+    recordSystemAudio: 'Record system audio in screen recordings',
+    recordSystemAudioHint: 'Includes sound playing on your Mac, such as a video in your browser. Requires macOS 13 or later and may require Screen Recording permission.',
     shareUsageStats: 'Send anonymous usage statistics',
     shareUsageStatsHint: 'Once a day, sends only a random install ID, the app version, and the macOS version. Used only to count installs and users.',
     appearance: 'Appearance',
@@ -178,6 +191,7 @@ export const settingsStrings = defineDict({
       video: 'Screen recording',
       stepGuide: 'Step Guide recording',
       scrollCapture: 'Scroll capture',
+      compareCapture: 'Before/After capture',
     } satisfies Record<RunningFeature, string>,
     hotkeyLabels: {
       region: 'Region Capture',
@@ -196,6 +210,7 @@ export const settingsStrings = defineDict({
       history: 'Capture History',
       openSettings: 'Open Settings',
       gifStudio: 'GIF Studio',
+      compareCapture: 'Before/After Capture',
     } satisfies Record<HotkeyKey, string>,
     editorToolLabels: {
       select: 'Select',

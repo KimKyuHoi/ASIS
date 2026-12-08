@@ -5,6 +5,8 @@ import type { EditorHotkeyConfig } from '../shared/editor-hotkeys';
 import type { HistoryEntry } from '../main/captureHistory';
 import type { PinClickThroughState, PinLoadPayload } from '../shared/pin';
 import type { GuideDraft, GuideEdits, GuideSaveResult } from '../shared/step-guide';
+import type { AspectChoice } from '../shared/selection-aspect';
+import type { AnnotateAPI } from '../shared/annotate';
 
 type Rect = {
   x: number;
@@ -32,6 +34,9 @@ type SelectionAPI = {
     y: number,
   ) => Promise<{ x: number; y: number; w: number; h: number; name?: string } | null>;
   copyText: (text: string) => Promise<void>;
+  getAspect: () => Promise<AspectChoice>;
+  setAspect: (choice: AspectChoice) => Promise<void>;
+  onAspectChanged: (callback: (choice: AspectChoice) => void) => () => void;
 };
 
 type EditorAPI = {
@@ -142,6 +147,12 @@ type ScrollCaptureAPI = {
   onTriggerCancel: (callback: () => void) => () => void;
 };
 
+type CompareCaptureAPI = {
+  takeAfter: () => void;
+  cancel: () => void;
+  onBusy: (callback: () => void) => () => void;
+};
+
 type StepGuideEditorAPI = {
   getDraft: () => Promise<GuideDraft>;
   save: (edits: GuideEdits) => Promise<GuideSaveResult>;
@@ -161,6 +172,8 @@ declare global {
     stepGuide: StepGuideAPI;
     stepGuideEditor: StepGuideEditorAPI;
     scrollCapture: ScrollCaptureAPI;
+    compareCapture: CompareCaptureAPI;
     i18n: I18nAPI;
+    annotate: AnnotateAPI;
   }
 }
