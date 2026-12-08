@@ -4,6 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FFMPEG_BIN, clampToDisplay, resolveAvfInput } from './avfoundation';
 import { removeTempFile } from './tempFile';
+import {
+  avfInputSpec,
+  micEncodeArgs,
+  parseFfmpegStartSeconds,
+  screencaptureArgs,
+  type VideoStartClock,
+} from './audioArgs';
 import { tMain } from '../i18n/strings';
 import { UserFacingError } from '../userFacingError';
 
@@ -25,6 +32,8 @@ export type Rect = { x: number; y: number; w: number; h: number };
  *   알약 둘 자리가 없는 전체화면 녹화에서 알약을 영역 안에 띄울 수 있다.
  */
 export type RecordEngine = 'ffmpeg' | 'screencapture';
+
+export type RecordedVideo = { path: string; start: VideoStartClock };
 
 const SCREENCAPTURE_BIN = '/usr/sbin/screencapture';
 
@@ -59,6 +68,8 @@ export class ScreenRecordManager {
   private stderrBuf = '';
   /** 지금 녹화 중인 엔진의 정상 정지 방법 — start 가 정한다. */
   private requestStop: SpawnSpec['requestStop'] | null = null;
+  private engine: RecordEngine = 'ffmpeg';
+  private spawnWallMs = 0;
   /**
    * 녹화 세대. cancel()/stop() 이 올린다. start() 는 디스플레이 계산·spawn 을 기다리는 동안
    * child 가 아직 null 이라 그 사이 온 취소가 no-op 이 된다 — 늦게 뜬 ffmpeg 가 창 없이 계속
@@ -80,7 +91,7 @@ export class ScreenRecordManager {
    * rect 는 전역 논리 좌표. ffmpeg 는 속한 디스플레이의 avfoundation 입력 + 물리 crop 을 계산하고,
    * screencapture 는 디스플레이 경계로 자른 논리 rect 를 -R 로 넘긴다.
    */
-  async start(rect: Rect, engine: RecordEngine = 'ffmpeg'): Promise<void> {
+  async start(rect: Rect, engine: RecordEngine = 'ffmpeg', mic = false): Promise<void> {
     if (this.child) {
       throw new Error('ScreenRecord.start() — 이미 녹화 중');
     }
@@ -96,7 +107,7 @@ export class ScreenRecordManager {
     }
     const generation = this.generation;
     const outputPath = join(tmpdir(), `asis-video-${String(Date.now())}.mov`);
-    const spec = await spawnSpecFor(engine, rect, outputPath);
+    const spec = await spawnSpecFor({ engine, rect, mic }, outputPath);
     if (generation !== this.generation) throw startCanceledError();
 
     return new Promise<void>((resolve, reject) => {
@@ -129,6 +140,8 @@ export class ScreenRecordManager {
         this.child = child;
         this.outputPath = outputPath;
         this.requestStop = spec.requestStop;
+        this.engine = engine;
+        this.spawnWallMs = Date.now();
         resolve();
       });
 
@@ -156,7 +169,7 @@ export class ScreenRecordManager {
    * 정지 — 엔진별 정상 종료(moov atom 기록) 를 요청한 뒤 .mov 경로 반환.
    * 파일 stat(존재 + 크기>0) 로 성공 판정.
    */
-  stop(): Promise<string> {
+  stop(): Promise<RecordedVideo> {
     const child = this.child;
     const outputPath = this.outputPath;
     const requestStop = this.requestStop;
@@ -174,7 +187,7 @@ export class ScreenRecordManager {
 
     this.stopping = true;
 
-    return new Promise<string>((resolve, reject) => {
+    return new Promise<RecordedVideo>((resolve, reject) => {
       let settled = false;
       const finish = (fn: () => void): void => {
         if (settled) return;
@@ -199,10 +212,11 @@ export class ScreenRecordManager {
       }, STOP_TIMEOUT_MS);
 
       child.once('close', () => {
+        const start = this.videoStartClock();
         stat(outputPath).then(
           ({ size }) => {
             finish(() => {
-              if (size > 0) resolve(outputPath);
+              if (size > 0) resolve({ path: outputPath, start });
               else reject(new UserFacingError(tMain().video.errors.emptyFile, '녹화 파일이 비어 있음 — 캡처 실패'));
             });
           },
@@ -236,6 +250,12 @@ export class ScreenRecordManager {
     this.reset();
   }
 
+  private videoStartClock(): VideoStartClock {
+    const host = this.engine === 'ffmpeg' ? parseFfmpegStartSeconds(this.stderrBuf) : null;
+    if (host !== null) return { kind: 'host', seconds: host };
+    return { kind: 'wall', ms: this.spawnWallMs };
+  }
+
   private reset(): void {
     this.child = null;
     this.outputPath = null;
@@ -252,7 +272,7 @@ export function isStartCanceled(err: unknown): boolean {
   return err instanceof Error && err.name === 'StartCanceled';
 }
 
-function startCanceledError(): Error {
+export function startCanceledError(): Error {
   const error = new Error('ScreenRecord.start() — 시작 대기 중 취소됨');
   error.name = 'StartCanceled';
   return error;
@@ -260,25 +280,23 @@ function startCanceledError(): Error {
 
 /** 엔진별 실행 인자와 정지 방법. ffmpeg 는 avfoundation 장치 조회(수백 ms)를 기다린다. */
 async function spawnSpecFor(
-  engine: RecordEngine,
-  rect: Rect,
+  req: { engine: RecordEngine; rect: Rect; mic: boolean },
   outputPath: string,
 ): Promise<SpawnSpec> {
+  const { engine, rect, mic } = req;
   if (engine === 'screencapture') {
     const { left, top, right, bottom } = clampToDisplay(rect).area;
     const region = [left, top, right - left, bottom - top].map((n) => String(Math.round(n))).join(',');
     return {
       bin: SCREENCAPTURE_BIN,
-      // -v 영상, -x 소리 없음, -C 커서 포함, -R 전역 논리 좌표 영역. SIGINT 로 정상 종료한다
-      // (2026-11-02 실측: exit 0, h264 .mov 정상 기록).
-      args: ['-v', '-x', '-C', `-R${region}`, outputPath],
+      args: screencaptureArgs(region, outputPath, mic),
       requestStop: (child) => child.kill('SIGINT'),
     };
   }
   const { input, crop } = await resolveAvfInput(rect);
   return {
     bin: FFMPEG_BIN,
-    args: recordArgs(input, crop, outputPath),
+    args: recordArgs({ input, crop, mic }, outputPath),
     // ffmpeg 정상 종료 — stdin 'q'. SIGINT 도 되지만 'q' 가 공식 정지 방법.
     requestStop: (child) => {
       child.stdin.write('q');
@@ -287,14 +305,17 @@ async function spawnSpecFor(
   };
 }
 
-/** ffmpeg 녹화 인자 — avfoundation 입력 → 물리 crop → libx264(crf) .mov. */
-function recordArgs(input: number, crop: Rect, outputPath: string): string[] {
+function recordArgs(
+  src: { input: number; crop: Rect; mic: boolean },
+  outputPath: string,
+): string[] {
+  const { input, crop, mic } = src;
   return [
     '-hide_banner',
     '-f', 'avfoundation',
     '-capture_cursor', '1',
     '-framerate', String(FPS),
-    '-i', `${String(input)}:none`,
+    '-i', avfInputSpec(input, mic),
     // 출력 CFR 강제 — avfoundation 은 프레임레이트를 무시하고 폭주하므로 필수.
     '-r', String(FPS),
     '-vsync', 'cfr',
@@ -303,6 +324,7 @@ function recordArgs(input: number, crop: Rect, outputPath: string): string[] {
     '-crf', String(CRF),
     '-preset', 'ultrafast',
     '-pix_fmt', 'yuv420p',
+    ...micEncodeArgs(mic),
     '-movflags', '+faststart',
     outputPath,
   ];

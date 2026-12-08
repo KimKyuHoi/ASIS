@@ -1,3 +1,4 @@
 /* macOS 권한 요청 창 설명 — 한국어. 기본값(영어)은 package.json build.mac.extendInfo. */
 "NSScreenCaptureUsageDescription" = "캡처 기능에 화면 녹화 권한이 필요합니다.";
 "NSAccessibilityUsageDescription" = "UI 자동 감지에 손쉬운 사용 권한이 필요합니다.";
+"NSMicrophoneUsageDescription" = "화면 녹화에 목소리를 함께 녹음하려면 마이크 권한이 필요합니다.";
