@@ -8,6 +8,9 @@ import { useColorCopy } from '../../hook/useColorCopy';
 import { useHoverElement } from '../../hook/useHoverElement';
 import { useSelectionPointer } from '../../hook/useSelectionPointer';
 import { useSnapWindows } from '../../hook/useSnapWindows';
+import { useAspectChoice } from '../../hook/useAspectChoice';
+import { aspectRatioOf } from '../../../../shared/selection-aspect';
+import { AspectBar } from './AspectBar';
 import { DimStrips, SelectionMarks } from './SelectionMarks';
 import { HoverInfo, WindowSnap } from './HoverIndicators';
 import { CopyToast, Hint } from './OverlayFooter';
@@ -66,6 +69,7 @@ export default function SelectionOverlay(): JSX.Element {
   } = useBackgroundCanvas('selection');
   const { hoverElement, queryAt } = useHoverElement();
   const { copyToast, copyColorAt } = useColorCopy();
+  const ratio = aspectRatioOf(useAspectChoice());
 
   // 세션 활성 여부 — main 은 실제 캡처 세션에만 windows/background 를 보낸다.
   // invisible standby 창은 이 신호를 못 받으므로, 수신 전에는 elementAt IPC 를
@@ -79,6 +83,7 @@ export default function SelectionOverlay(): JSX.Element {
     dispatch,
     windows: snapWindows,
     hoverElement,
+    ratio,
     onHover: (point) => {
       // 크로스헤어는 표시 직후부터 따라와야 하므로 게이트하지 않는다.
       setPointer(point);
@@ -101,6 +106,7 @@ export default function SelectionOverlay(): JSX.Element {
       {/* AX element 감지 우선, 없으면 window 단위 fallback. idle 상태에서만 표시 */}
       {isIdle ? <WindowSnap hoverElement={hoverElement} hoverWindow={hoverWindow} /> : null}
       <Hint visible={isIdle} />
+      <AspectBar visible={isIdle} />
       {/* hidden canvas — main 에서 받은 background 캡처. magnifier/color picker 픽셀 source.
           width/height 는 useBackgroundCanvas 가 명령형으로 관리한다. */}
       <canvas ref={setBgCanvas} style={{ display: 'none' }} />
