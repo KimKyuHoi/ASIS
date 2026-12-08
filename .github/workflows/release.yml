@@ -51,9 +51,9 @@ jobs:
       # 네이티브 헬퍼(asis-clickmon)를 electron-builder 전에 빌드한다.
       # 이게 없으면 extraResources 의 resources/bin/* 소스가 존재하지 않아 앱 번들에
       # 바이너리가 빠진 채 배포된다 (v0.6.3 에서 스텝 가이드가 깨졌던 원인).
-      - name: Build native helpers (click monitor)
+      - name: Build native helpers (click monitor, system audio)
         run: |
-          pnpm build:clickmon
+          pnpm build:helpers
 
       - name: Build renderer + main
         run: pnpm run build

@@ -178,7 +178,7 @@ export class ScrollCaptureManager {
    */
   startAuto(direction: ScrollDirection): void {
     const session = this.session;
-    if (session === null) return;
+    if (session === null || !this.active) return;
     if (session.options.mode !== 'auto' || session.autoStarted) return;
     session.autoStarted = true;
     log.info(`[scroll] auto start: ${direction}`);

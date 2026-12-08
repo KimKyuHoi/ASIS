@@ -8,8 +8,10 @@ export type MiscConfig = {
   captureSound: boolean;
   pinDefaultOpacity: number;
   delayedCaptureSeconds: number;
-  afterCapture: 'editor' | 'clipboard';
+  afterCapture: 'editor' | 'clipboard' | 'annotate';
   recordShowClicks: boolean;
   recordShowKeys: boolean;
+  recordMicrophone: boolean;
+  recordSystemAudio: boolean;
   shareUsageStats: boolean;
 };

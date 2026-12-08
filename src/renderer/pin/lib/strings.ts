@@ -4,6 +4,7 @@ import { defineDict } from '../../../shared/i18n/language';
 export const pinStrings = defineDict({
   ko: {
     close: '닫기',
+    escToClose: '닫기',
     lockedChip: '클릭 통과',
     lockedHint: (hotkey: string): string =>
       hotkey ? `${hotkey} 또는 메뉴바에서 해제` : '메뉴바에서 해제',
@@ -14,6 +15,7 @@ export const pinStrings = defineDict({
   },
   en: {
     close: 'Close',
+    escToClose: 'to close',
     lockedChip: 'Click-through',
     lockedHint: (hotkey: string): string =>
       hotkey ? `Press ${hotkey} or use the menu bar to unlock` : 'Use the menu bar to unlock',

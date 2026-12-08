@@ -38,6 +38,13 @@ export type GifStudioPreview = {
   filmstripFrames: number;
 };
 
+export type GifCropRect = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
 export type GifExportOptions = {
   /** 원본 기준 초 단위 구간. */
   start: number;
@@ -50,6 +57,7 @@ export type GifExportOptions = {
   quality: number;
   /** 재생 속도 배율 (0.25~4). */
   speed: number;
+  crop: GifCropRect | null;
 };
 
 export type GifExportTarget = 'folder' | 'save-as' | 'clipboard';

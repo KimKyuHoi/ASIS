@@ -2,6 +2,7 @@ import type Konva from 'konva';
 import { useEditorStore } from './store';
 import { EDIT_HANDLE_NAME } from './edit-ui';
 import { snapshotProject } from './editor-project';
+import { currentBaseline, markSaved } from './unsaved-marker';
 
 /**
  * 줌 시각 보정 노드(name="zoom-comp")의 stroke·화살표 머리를 base 값 × factor 로
@@ -103,9 +104,11 @@ export function savePngFile(stage: Konva.Stage | null, pixelRatio: number): void
     throw new Error('Stage ref 가 null — 이미지 로드 실패 가능.');
   }
   const dataUrl = stageToDataUrl(stage, pixelRatio);
+  const at = currentBaseline();
   api.save(dataUrl).then(
     (result) => {
       if (result.saved && result.path) {
+        markSaved(at);
         console.info(`[asis editor] PNG 저장 완료: ${result.path}`);
       }
     },

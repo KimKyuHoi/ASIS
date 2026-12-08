@@ -3,6 +3,7 @@ import type Konva from 'konva';
 import { useEditorStore } from '../lib/store';
 import { copyToClipboard, stageToDataUrl } from '../lib/editor-actions';
 import { snapshotProject } from '../lib/editor-project';
+import { currentBaseline, markSaved } from '../lib/unsaved-marker';
 
 const SAVE_TOAST_MS = 2500;
 
@@ -54,8 +55,10 @@ export function useEditorExport(
       return;
     }
     const dataUrl = stageToDataUrl(stage, exportPixelRatio);
+    const at = currentBaseline();
     window.editor.saveFolder(dataUrl).then(
       (result) => {
+        markSaved(at);
         console.info(`[asis editor] 폴더 저장 완료: ${result.path}`);
         showNotice({ kind: 'saved', path: result.path });
       },
@@ -79,7 +82,9 @@ export function useEditorExport(
     // 넘기면 Retina 에서 한 번 더 나뉘어 핀이 절반 크기로 뜬다. export 와 같은 원본 픽셀을 넘긴다.
     // 편집본을 함께 보내 히스토리 [편집]으로 다시 열 수 있게 한다.
     const { naturalWidth, naturalHeight } = bgImage;
-    window.editor.pin(dataUrl, naturalWidth, naturalHeight, snapshotProject()).catch(
+    const at = currentBaseline();
+    window.editor.pin(dataUrl, naturalWidth, naturalHeight, snapshotProject()).then(
+      () => markSaved(at),
       (err: unknown) => {
         console.error('[asis editor] pin 실패', err);
       },

@@ -13,9 +13,9 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadRendererPage, preloadPath } from './common';
-import { UserFacingError, userMessageOf } from '../userFacingError';
 import { FfmpegCanceledError, FfmpegJob } from '../gif-studio/ffmpeg';
-import { isEnoent, removeFile, runExport, type ExportSession } from '../gif-studio/exportTarget';
+import { removeFile, runExport, type ExportSession } from '../gif-studio/exportTarget';
+import { forRenderer, safeSync } from '../gif-studio/windowHelpers';
 import {
   confirmDiscard,
   confirmReplace,
@@ -34,6 +34,7 @@ import type {
   GifStudioSource,
 } from '../gif-studio/types';
 import { hiddenWindows } from './hiddenWindows';
+import { askDiscardIfUnsaved } from './studioClose';
 
 const CHANNEL_MEDIA = 'gif-studio:media';
 const CHANNEL_GET_MEDIA = 'gif-studio:get-media';
@@ -146,6 +147,22 @@ export class GifStudioWindowManager {
     // 확인창이 떠 있는 동안 창이 닫혔을 수 있다.
     if (!win.isDestroyed()) win.focus();
     return false;
+  }
+
+  async closeForFeature(): Promise<boolean> {
+    const win = this.win;
+    if (!win || win.isDestroyed()) return true;
+    if (this.isSheetOpen()) {
+      win.focus();
+      return false;
+    }
+    this.sheetOpen = true;
+    const unsaved = this.exportRun !== null || hasUnsavedEdits(win);
+    const proceed = await askDiscardIfUnsaved(win, unsaved, confirmDiscard).finally(() => {
+      this.sheetOpen = false;
+    });
+    if (proceed && !win.isDestroyed()) win.destroy();
+    return proceed;
   }
 
   /** 메서드로 읽는다 — await 사이에 바뀌는 값이라 지역 좁히기(narrowing)에 맡기지 않는다. */
@@ -385,29 +402,5 @@ export class GifStudioWindowManager {
     } finally {
       if (this.exportRun === run) this.exportRun = null;
     }
-  }
-}
-
-/**
- * IPC 응답 에러를 사용자 문구로 바꾼다 — 원문(ffmpeg stderr·개발자 메시지)은 로그에만.
- * 렌더러는 이 문구를 알림·오류 줄에 그대로 쓴다. 이전 미리보기 취소는 렌더러가 버리므로 그대로 통과.
- */
-async function forRenderer<T>(channel: string, action: () => Promise<T>): Promise<T> {
-  try {
-    return await action();
-  } catch (err) {
-    if (err instanceof FfmpegCanceledError) throw err;
-    const detail = err instanceof UserFacingError ? err.detail : undefined;
-    log.error(`[asis] ${channel} 실패`, err, detail ?? '');
-    throw new Error(userMessageOf(err));
-  }
-}
-
-/** 정리 실패가 창 닫기·종료를 막지 않게 로그만. 이미 없는 파일(ENOENT)은 정상. */
-function safeSync(action: () => void): void {
-  try {
-    action();
-  } catch (err) {
-    if (!isEnoent(err)) log.warn('[asis] gifStudio cleanup failed', err);
   }
 }

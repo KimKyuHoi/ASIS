@@ -30,4 +30,5 @@ export const LEFT_HAND_HOTKEYS: HotkeyConfig = {
   history: `${OPT_SHIFT_CMD}A`, // All captures
   openSettings: `${OPT_SHIFT_CMD}1`,
   gifStudio: `${OPT_SHIFT_CMD}G`, // ⇧⌘G(GIF 녹화) 옆 — 녹화한 GIF 를 다듬는 곳
+  compareCapture: `${OPT_SHIFT_CMD}B`, // Before/after
 };

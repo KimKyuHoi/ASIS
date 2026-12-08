@@ -3,6 +3,7 @@ import { TrayManager } from '../tray';
 import { ShortcutManager } from '../shortcuts';
 import { SelectionOverlayManager } from '../windows/selectionOverlay';
 import { EditorWindowManager } from '../windows/editorWindow';
+import { AnnotateOverlayManager } from '../windows/annotateOverlay';
 import { PinWindowManager } from '../windows/pinWindow';
 import { RecorderWindowManager } from '../windows/recorderWindow';
 import { VideoRecorderWindowManager } from '../windows/videoRecorderWindow';
@@ -12,6 +13,8 @@ import { PatchHistoryWindowManager } from '../windows/patchHistoryWindow';
 import { RulerOverlayManager } from '../windows/rulerOverlay';
 import { StepGuideWindowManager } from '../windows/stepGuideWindow';
 import { ScrollCaptureWindowManager } from '../windows/scrollCaptureWindow';
+import { CompareCaptureWindowManager } from '../windows/compareCaptureWindow';
+import { CompareReviewWindowManager } from '../windows/compareReviewWindow';
 import { GifStudioWindowManager } from '../windows/gifStudioWindow';
 import { CountdownWindow } from '../windows/countdownWindow';
 import { OnboardingWindowManager } from '../windows/onboardingWindow';
@@ -36,13 +39,18 @@ export const patchHistoryWindow = new PatchHistoryWindowManager();
 export const rulerOverlay = new RulerOverlayManager();
 export const stepGuideWindow = new StepGuideWindowManager();
 export const scrollCaptureWindow = new ScrollCaptureWindowManager();
+export const compareCaptureWindow = new CompareCaptureWindowManager();
+export const compareReviewWindow = new CompareReviewWindowManager();
 export const countdownWindow = new CountdownWindow();
 export const onboardingWindow = new OnboardingWindowManager();
 // 생성자에서 IPC 채널을 1회 등록한다 — 인스턴스는 반드시 하나.
 export const gifStudioWindow = new GifStudioWindowManager();
 editorWindow.setPinHandler((dataUrl, w, h) => pinWindow.pin(dataUrl, w, h));
+export const annotateOverlay = new AnnotateOverlayManager();
+annotateOverlay.setPinHandler((dataUrl, w, h) => pinWindow.pin(dataUrl, w, h));
 // 고정(click-through) 핀 개수가 바뀌면 트레이 메뉴 라벨("… 해제 (n)")을 다시 그린다.
 pinWindow.setClickThroughCountListener(() => trayManager.refresh());
+compareCaptureWindow.onActiveChange = (): void => trayManager.refresh();
 
 /**
  * 지금 진행 중인 녹화·캡처 목록. 순서 = 메뉴바 인디케이터 표시 우선순위.
@@ -53,6 +61,7 @@ export function runningFeatures(): RunningFeature[] {
   if (videoRecorderWindow.isActive()) running.push('video');
   if (stepGuideWindow.isActive()) running.push('stepGuide');
   if (scrollCaptureWindow.isActive()) running.push('scrollCapture');
+  if (compareCaptureWindow.isActive()) running.push('compareCapture');
   return running;
 }
 
@@ -108,6 +117,7 @@ export const stopAllManagers = (): void => {
   shortcutManager.stop();
   trayManager.stop();
   selectionOverlay.stop();
+  annotateOverlay.stop();
   editorWindow.stop();
   pinWindow.closeAll();
   recorderWindow.stop();
@@ -119,6 +129,8 @@ export const stopAllManagers = (): void => {
   rulerOverlay.stop();
   stepGuideWindow.stop();
   scrollCaptureWindow.stop();
+  compareCaptureWindow.stop();
+  compareReviewWindow.stop();
   onboardingWindow.stop();
   // 진행 중 ffmpeg·작업 폴더를 동기로 정리한다.
   gifStudioWindow.stop();

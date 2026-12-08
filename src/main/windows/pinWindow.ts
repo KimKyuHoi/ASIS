@@ -140,6 +140,7 @@ export class PinWindowManager {
       frame: false,
       alwaysOnTop: true,
       hasShadow: false,
+      roundedCorners: false,
       resizable: true,
       skipTaskbar: true,
       backgroundColor: '#00000000',

@@ -11,7 +11,8 @@ import { copyFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { configureFloatingWindow, loadRendererPage, preloadPath } from './common';
 import { pickRecorderPlacement, placeInsideBottom } from './recorderPlacement';
-import { ScreenRecordManager, isStartCanceled, type Rect, type RecordEngine } from '../video/screenRecord';
+import { isStartCanceled, type Rect, type RecordEngine } from '../video/screenRecord';
+import { AvRecordManager, type AvStartOptions } from '../video/avRecorder';
 import { removeTempFile } from '../video/tempFile';
 import { claimEsc } from './escClaim';
 import { inputHighlight } from '../input-highlight/inputHighlight';
@@ -42,8 +43,9 @@ export type VideoRecorderResult =
  */
 export class VideoRecorderWindowManager {
   private win: BrowserWindow | null = null;
-  private readonly recorder = new ScreenRecordManager();
+  private readonly recorder = new AvRecordManager();
   private hidden = false;
+  private sessionControls: { stop: () => void; cancel: () => void } | null = null;
 
   /** 알약이 hidden(rect 가 화면 거의 전체) 인지 — main 이 시작 알림으로 단축키 안내. */
   isHidden(): boolean {
@@ -57,8 +59,9 @@ export class VideoRecorderWindowManager {
 
   /**
    * @param rect 녹화 영역(전역 논리 좌표) 겸 알약 placement 계산용 화면 좌표.
+   * @param audio 마이크·시스템 오디오 선택과 오디오 경고 알림 — 엔진은 여기서 정한다.
    */
-  show(rect: Rect): Promise<VideoRecorderResult> {
+  show(rect: Rect, audio: Omit<AvStartOptions, 'engine'>): Promise<VideoRecorderResult> {
     if (this.win) {
       return Promise.resolve({ kind: 'canceled' });
     }
@@ -92,6 +95,7 @@ export class VideoRecorderWindowManager {
         ipcMain.removeAllListeners(CHANNEL_CANCEL);
         esc.release();
         this.recorder.onEarlyExit = null;
+        this.sessionControls = null;
         if (!win.isDestroyed()) win.close();
         this.win = null;
         resolve(result);
@@ -127,18 +131,14 @@ export class VideoRecorderWindowManager {
           });
       };
 
-      // [perf] 콜드스타트 진단 — ffmpeg 첫 spawn(디스크 캐시 미적재) 지연 여부 확인용.
-      const startAt = Date.now();
-      this.recorder.start(rect, engine).then(() => {
-        log.info(`[perf] video 녹화 시작 +${String(Date.now() - startAt)}ms`);
-      }).catch((err: unknown) => {
+      this.startRecorder(rect, { ...audio, engine }, (error) => {
         // 이미 취소·정지로 결과가 정해졌다면(시작 대기 중 취소) 보고할 것이 없다.
         if (settled) return;
-        console.error('[asis] screen record start failed', err);
-        settle({ kind: 'failed', error: toError(err) });
+        console.error('[asis] screen record start failed', error);
+        settle({ kind: 'failed', error });
       });
 
-      ipcMain.once(CHANNEL_STOP, () => {
+      const stopAndSave = (): void => {
         if (ending) return;
         ending = true;
         // 클릭·키 표시는 정지 순간 끈다 — 녹화 promise 는 저장 다이얼로그 뒤에야 settle 된다(GIF 와 같은 이유).
@@ -155,7 +155,22 @@ export class VideoRecorderWindowManager {
           console.error('[asis] video recorder stop failed', err);
           settle({ kind: 'failed', error: toError(err) });
         });
-      });
+      };
+      ipcMain.once(CHANNEL_STOP, stopAndSave);
+      this.sessionControls = { stop: stopAndSave, cancel: cancelAndSettle };
+    });
+  }
+
+  private startRecorder(
+    rect: Rect,
+    options: AvStartOptions,
+    onFailed: (error: Error) => void,
+  ): void {
+    const startAt = Date.now();
+    this.recorder.start(rect, options).then(() => {
+      log.info(`[perf] video 녹화 시작 +${String(Date.now() - startAt)}ms`);
+    }).catch((err: unknown) => {
+      onFailed(toError(err));
     });
   }
 
@@ -170,15 +185,17 @@ export class VideoRecorderWindowManager {
 
   /**
    * 외부(글로벌 단축키/트레이) 에서 정지 트리거 — 알약 안 보여도 ⌘⇧E 로 정지.
-   * 자기 webContents 에 IPC send 해서 알약 안의 정지 흐름을 그대로 재사용.
+   * 정지 흐름은 main 에서 직접 실행한다 — 렌더러 상태와 무관하게 녹화가 멈춘다.
    */
   triggerStop(): void {
     if (!this.win || this.win.isDestroyed()) return;
+    this.sessionControls?.stop();
     this.win.webContents.send('video-recorder:trigger-stop');
   }
 
   triggerCancel(): void {
     if (!this.win || this.win.isDestroyed()) return;
+    this.sessionControls?.cancel();
     this.win.webContents.send('video-recorder:trigger-cancel');
   }
 }

@@ -26,23 +26,23 @@ function softwareApplication(page: Page): object {
   return {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
-    name: 'ASIS',
-    url: pageUrl({ route: 'home', lang: page.lang }),
-    description: meta.description,
-    inLanguage: page.lang,
-    applicationCategory: 'MultimediaApplication',
-    applicationSubCategory: 'Screenshot and screen recording',
-    operatingSystem: 'macOS 13 Ventura or later',
-    processorRequirements: 'Apple Silicon (arm64) or Intel (x64)',
-    isAccessibleForFree: true,
-    license: 'https://opensource.org/licenses/MIT',
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-    downloadUrl: `${REPO_URL}/releases/latest`,
-    image: ogImageUrl(page.lang),
-    screenshot: ogImageUrl(page.lang),
-    featureList: WORKFLOW_FEATURES[page.lang].map((f) => `${f.name} — ${f.summary}`),
-    author: { '@type': 'Person', name: 'KimKyuHoi', url: `${SITE_ORIGIN}/` },
-    sameAs: [REPO_URL],
+    'name': 'ASIS',
+    'url': pageUrl({ route: 'home', lang: page.lang }),
+    'description': meta.description,
+    'inLanguage': page.lang,
+    'applicationCategory': 'MultimediaApplication',
+    'applicationSubCategory': 'Screenshot and screen recording',
+    'operatingSystem': 'macOS 13 Ventura or later',
+    'processorRequirements': 'Apple Silicon (arm64) or Intel (x64)',
+    'isAccessibleForFree': true,
+    'license': 'https://opensource.org/licenses/MIT',
+    'offers': { '@type': 'Offer', 'price': '0', 'priceCurrency': 'USD' },
+    'downloadUrl': `${REPO_URL}/releases/latest`,
+    'image': ogImageUrl(page.lang),
+    'screenshot': ogImageUrl(page.lang),
+    'featureList': WORKFLOW_FEATURES[page.lang].map((f) => `${f.name} — ${f.summary}`),
+    'author': { '@type': 'Person', 'name': 'KimKyuHoi', 'url': `${SITE_ORIGIN}/` },
+    'sameAs': [REPO_URL],
   };
 }
 
@@ -50,11 +50,11 @@ function faqPage(page: Page): object {
   return {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
-    inLanguage: page.lang,
-    mainEntity: FAQ_ENTRIES[page.lang].map((entry) => ({
+    'inLanguage': page.lang,
+    'mainEntity': FAQ_ENTRIES[page.lang].map((entry) => ({
       '@type': 'Question',
-      name: entry.q,
-      acceptedAnswer: { '@type': 'Answer', text: entry.a },
+      'name': entry.q,
+      'acceptedAnswer': { '@type': 'Answer', 'text': entry.a },
     })),
   };
 }

@@ -19,19 +19,24 @@ import {
   handleRegionCapture,
 } from './captureFlows';
 import { handleGif, handleScrollCapture, handleStepGuide, handleVideo } from './recordingFlows';
+import { handleCompareCapture } from './compareFlows';
 import { openGifStudioPicker, openImageStudioPicker } from './fileOpen';
 import { notifyInfo } from './notify';
+import { exclusiveOf } from './studioExclusive';
 
 /**
  * 트레이 메뉴·전역 단축키가 함께 쓰는 동작 표. 각 동작은 사용 시점의 언어로 문구를 읽는다.
+ * 기능을 시작하는 동작은 exclusiveOf 로 감싸 떠 있는 스튜디오를 먼저 닫는다 (스튜디오는 하나만).
+ * 설정·히스토리·핀 정리 같은 보조 동작은 스튜디오를 그대로 둔다.
  */
 export function createMenuHandlers(): TrayMenuHandlers {
   return {
-    onFullscreen: () => handleCapture(tMain().capture.labelFullscreen, captureFullscreenByScope),
-    onWindow: () => handleCapture(tMain().capture.labelWindow, captureWindow),
-    onRegion: handleRegionCapture,
-    onDelayedFullscreen: handleDelayedFullscreen,
-    onDelayedRegion: handleDelayedRegion,
+    onFullscreen: exclusiveOf(() =>
+      handleCapture(tMain().capture.labelFullscreen, captureFullscreenByScope)),
+    onWindow: exclusiveOf(() => handleCapture(tMain().capture.labelWindow, captureWindow)),
+    onRegion: exclusiveOf(handleRegionCapture),
+    onDelayedFullscreen: exclusiveOf(handleDelayedFullscreen),
+    onDelayedRegion: exclusiveOf(handleDelayedRegion),
     onDisableClickThrough: () => {
       // 실제로 해제된 핀 수 — 고정 안 된 핀까지 세지 않는다.
       const released = pinWindow.disableAllClickThrough();
@@ -42,17 +47,18 @@ export function createMenuHandlers(): TrayMenuHandlers {
       pinWindow.closeAll();
       if (n > 0) notifyInfo(tMain().pin.closed(n));
     },
-    onGif: handleGif,
-    onVideo: handleVideo,
-    onClipboardPin: handleClipboardPin,
+    onGif: exclusiveOf(handleGif),
+    onVideo: exclusiveOf(handleVideo),
+    onClipboardPin: exclusiveOf(handleClipboardPin),
     onSettings: () => settingsWindow.show(),
     onHistory: () => historyWindow.show(),
-    onImageStudio: openImageStudioPicker,
+    onImageStudio: exclusiveOf(openImageStudioPicker, ['gif', 'compare']),
     onPatchHistory: () => patchHistoryWindow.show(),
-    onRuler: () => rulerOverlay.open(),
-    onScrollCapture: handleScrollCapture,
-    onStepGuide: handleStepGuide,
-    onGifStudio: openGifStudioPicker,
+    onRuler: exclusiveOf(() => rulerOverlay.open()),
+    onScrollCapture: exclusiveOf(handleScrollCapture),
+    onCompareCapture: exclusiveOf(handleCompareCapture),
+    onStepGuide: exclusiveOf(handleStepGuide),
+    onGifStudio: exclusiveOf(openGifStudioPicker, ['image', 'compare']),
     onOpenPermissions: openPermissionSettings,
     onRestoreHidden: () => hiddenWindows.restoreAll(),
   };

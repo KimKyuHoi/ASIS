@@ -4,6 +4,7 @@ import { runProcess } from '../runProcess';
 import { tMain } from '../i18n/strings';
 import { UserFacingError } from '../userFacingError';
 import type { Rect } from './screenRecord';
+import { countAudioDevices } from './audioArgs';
 
 /**
  * ffmpeg avfoundation 화면 입력 해석 — 디스플레이 매칭, 물리 crop, 장치 인덱스 캐시.
@@ -103,10 +104,49 @@ function displaySignature(): string {
  * 수 초 사이에 장치 열거가 끝나므로 녹화 시작 시 spawn 을 생략할 수 있다.
  * 실패는 무시 — start() 경로의 avfoundationScreenIndices() 가 다시 시도한다.
  */
-export function warmAvfoundationIndices(): void {
+export function warmAvfoundationIndices(withAudio = false): void {
+  if (withAudio) {
+    const probe = probeAudioInputs();
+    probe.catch(() => undefined);
+    audioProbe = probe;
+    return;
+  }
+  audioProbe = null;
   avfoundationScreenIndices().catch(() => {
     // 여기서 로그까지 남기면 start() 실패와 이중 보고 — start() 쪽이 사용자에게 표면화한다.
   });
+}
+
+let audioProbe: Promise<boolean> | null = null;
+
+async function probeAudioInputs(): Promise<boolean> {
+  const stderr = await listAvfDevices();
+  cacheScreenIndices(stderr);
+  return countAudioDevices(stderr) > 0;
+}
+
+export async function hasAvfAudioInput(): Promise<boolean> {
+  const probe = audioProbe ?? probeAudioInputs();
+  audioProbe = null;
+  try {
+    return await probe;
+  } catch (err: unknown) {
+    console.warn('[asis] avfoundation 오디오 장치 확인 실패', err);
+    return false;
+  }
+}
+
+function listAvfDevices(): Promise<string> {
+  return runProcess(FFMPEG_BIN, ['-f', 'avfoundation', '-list_devices', 'true', '-i', ''])
+    .then(({ stderr }) => stderr);
+}
+
+function cacheScreenIndices(stderr: string): number[] {
+  const result = parseScreenInputIndices(stderr);
+  if (result.length > 0) {
+    avfIndicesCache = { signature: displaySignature(), indices: result };
+  }
+  return result;
 }
 
 /**
@@ -124,20 +164,7 @@ async function avfoundationScreenIndices(): Promise<number[]> {
   if (avfIndicesCache?.signature === signature) {
     return avfIndicesCache.indices;
   }
-  const { stderr } = await runProcess(FFMPEG_BIN, [
-    '-f',
-    'avfoundation',
-    '-list_devices',
-    'true',
-    '-i',
-    '',
-  ]);
-  const result = parseScreenInputIndices(stderr);
-  // 파싱 결과가 비면 캐시하지 않는다 — 일시적 실패(권한 프롬프트 등)를 고착시키지 않기 위해.
-  if (result.length > 0) {
-    avfIndicesCache = { signature, indices: result };
-  }
-  return result;
+  return cacheScreenIndices(await listAvfDevices());
 }
 
 const CAPTURE_SCREEN_LINE = /\[(\d+)\] Capture screen (\d+)/;

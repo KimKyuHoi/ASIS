@@ -23,11 +23,14 @@ export const en: MainStrings = {
     imageStudio: 'Image Studio…',
     stepGuideStop: 'Stop Step Guide Recording',
     scrollCaptureStop: 'Stop Scrolling Capture',
+    compareCapture: 'Before/After Capture…',
+    compareCaptureAfter: 'Before/After — Take After',
     recordingNames: {
       gif: 'GIF recording',
       video: 'Screen recording',
       stepGuide: 'Step Guide recording',
       scrollCapture: 'Scrolling capture',
+      compareCapture: 'Before/After capture',
     } satisfies Record<RunningFeature, string>,
     clipboardPin: 'Pin Clipboard Image',
     disableClickThrough: 'Disable Click-Through on All Pins',
@@ -78,6 +81,7 @@ export const en: MainStrings = {
       history: 'Capture History',
       openSettings: 'Settings',
       gifStudio: 'GIF Studio',
+      compareCapture: 'Before/After Capture',
     } satisfies Record<HotkeyKey, string>,
     invalidRepaired: (name: string) =>
       `${name} — the saved shortcut was corrupted and has been cleared. Set it again in Settings.`,
@@ -116,6 +120,14 @@ export const en: MainStrings = {
     recordFailed: (message: string) => `GIF recording failed: ${message}`,
     startFailed: (message: string) => `Couldn't start GIF recording: ${message}`,
   },
+  compare: {
+    label: 'Before/After capture',
+    reviewTitle: 'Before/After',
+    sizeMismatch: "Before and After have different sizes, so they can't be compared. Try again without changing display scaling or arrangement.",
+    composeFailed: "Couldn't create the comparison image.",
+    failed: (message: string) => `Before/After capture failed: ${message}`,
+    editorFailed: (message: string) => `Couldn't open the comparison in the editor: ${message}`,
+  },
   gifStudio: {
     openFailed: (message: string) => `Couldn't open GIF Studio: ${message}`,
   },
@@ -135,6 +147,10 @@ export const en: MainStrings = {
     readFailed: "Couldn't read the file.",
     unsupported: 'This image format is not supported, or the file is damaged.',
     tooLarge: 'The image is too large (max 200 MB, 16384 px per side).',
+    closeConfirmTitle: 'You have unsaved edits',
+    closeConfirmBody: 'Image Studio has to close before another feature can start. Closing it discards your annotations.',
+    discardAndClose: 'Close Without Saving',
+    cancel: 'Cancel',
   },
   video: {
     stopping: 'Stopping screen recording…',
@@ -151,6 +167,14 @@ export const en: MainStrings = {
       noScreenInput: 'This screen is not in the recording device list. Reconnect the display and try again.',
       saveFailed: (tempPath: string) =>
         `Couldn't save the recording. The original is still here: ${tempPath}`,
+    },
+    audio: {
+      micDenied: 'No microphone permission — recording without sound. Allow ASIS in System Settings › Privacy & Security › Microphone.',
+      noMicDevice: 'No microphone (audio input device) is available — recording without microphone sound.',
+      micRetry: "Couldn't start recording with the microphone — restarted without microphone sound.",
+      systemStartFailed: "Couldn't record system audio — recording without system sound (requires macOS 13+ and Screen Recording permission).",
+      systemLost: 'System audio was not recorded — saving without system sound.',
+      muxFailed: "Couldn't add system audio to the video — saving without system sound.",
     },
   },
   scroll: {

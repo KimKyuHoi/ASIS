@@ -25,23 +25,34 @@ export type SessionContext = {
   getPinHandler: () => ((dataUrl: string, w: number, h: number) => void) | null;
 };
 
+type HistoryMeta = { project: unknown; sessionKey: string };
+
+export function copyComposed(dataUrl: string, meta: HistoryMeta): void {
+  const composed = nativeImage.createFromDataURL(dataUrl);
+  if (composed.isEmpty()) {
+    throw new Error('editor: empty NativeImage from dataURL');
+  }
+  clipboard.writeImage(composed);
+  addEntry({
+    dataUrl,
+    size: composed.getSize(),
+    project: checkedProject(meta.project),
+    sessionKey: meta.sessionKey,
+  });
+}
+
+export function recordPinned(
+  dataUrl: string,
+  size: { width: number; height: number },
+  meta: HistoryMeta,
+): void {
+  addEntry({ dataUrl, size, project: checkedProject(meta.project), sessionKey: meta.sessionKey });
+}
+
 /** 한 편집 세션 동안 유효한 IPC 핸들러 — 해제는 EditorWindowManager.endSession. */
 export function registerSessionHandlers(ctx: SessionContext): void {
-  // project: 다시 편집용(주석 없는 배경 + 도형). 검증 실패면 히스토리에 편집본 없이 남긴다 —
-  // 복사 자체는 사용자가 원한 동작이라 막지 않는다.
   ipcMain.handleOnce(CHANNEL_COPY, (_event, dataUrl: string, project: unknown) => {
-    const composed = nativeImage.createFromDataURL(dataUrl);
-    if (composed.isEmpty()) {
-      throw new Error('editor: empty NativeImage from dataURL');
-    }
-    clipboard.writeImage(composed);
-    // 크기는 결과 이미지에서 — 크롭하면 캡처 원본 크기와 달라진다.
-    addEntry({
-      dataUrl,
-      size: composed.getSize(),
-      project: checkedProject(project),
-      sessionKey: ctx.sessionKey,
-    });
+    copyComposed(dataUrl, { project, sessionKey: ctx.sessionKey });
     ctx.settle({ kind: 'copied' });
   });
 
@@ -59,12 +70,7 @@ export function registerSessionHandlers(ctx: SessionContext): void {
         throw new Error('editor: pinHandler 미설정 — main 부트스트랩 확인');
       }
       pinHandler(dataUrl, w, h);
-      addEntry({
-        dataUrl,
-        size: { width: w, height: h },
-        project: checkedProject(project),
-        sessionKey: ctx.sessionKey,
-      });
+      recordPinned(dataUrl, { width: w, height: h }, { project, sessionKey: ctx.sessionKey });
     },
   );
 

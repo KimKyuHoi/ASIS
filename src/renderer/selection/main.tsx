@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import SelectionOverlay from './component/SelectionOverlay';
 import RulerOverlay from './component/RulerOverlay';
 import { readOverlayMode } from './lib/overlay-mode';
+import { initAspectStore } from './lib/aspect-store';
 import { setLanguage } from '../../shared/i18n/language';
 import './asset/styles.css';
 
@@ -19,6 +20,7 @@ if (!rootElement) {
 // URL query(`?mode=ruler`)로 캡처/측정 오버레이를 분기한다.
 // 같은 selection renderer 엔트리를 재사용해 background/element-at IPC·스타일을 공유한다.
 const mode = readOverlayMode();
+if (mode === 'capture') initAspectStore();
 
 createRoot(rootElement).render(
   <StrictMode>

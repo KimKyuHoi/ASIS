@@ -1,4 +1,9 @@
-import type { GifExportOptions, GifStudioMedia } from '../../../main/gif-studio/types';
+import type {
+  GifCropRect,
+  GifExportOptions,
+  GifStudioMedia,
+} from '../../../main/gif-studio/types';
+import type { Size } from './region-crop';
 
 /** main/gif-studio/gifExport.ts 의 검증 범위와 맞춘다. */
 const SIZE_MIN = 16;
@@ -21,20 +26,24 @@ export type ExportSettings = {
 
 const DEFAULT_VIDEO_FPS = 10;
 
-/** 원본 크기를 SIZE_MAX 안으로 맞춘 기본 출력 크기. */
-function fitOriginal(media: GifStudioMedia): { width: number; height: number } {
-  const scale = Math.min(1, SIZE_MAX / Math.max(media.width, media.height));
-  return scaledSize(media, scale);
+function fitSize(source: Size): Size {
+  const scale = Math.min(1, SIZE_MAX / Math.max(source.width, source.height));
+  return scaledSize(source, scale);
 }
 
-export function scaledSize(
-  media: GifStudioMedia,
-  scale: number,
-): { width: number; height: number } {
+export function scaledSize(source: Size, scale: number): Size {
   return {
-    width: clampSize(Math.round(media.width * scale)),
-    height: clampSize(Math.round(media.height * scale)),
+    width: clampSize(Math.round(source.width * scale)),
+    height: clampSize(Math.round(source.height * scale)),
   };
+}
+
+export function outputSizeFor(current: Size, prev: Size, next: Size): Size {
+  const matched = DIMENSION_SCALES.find((scale) => {
+    const size = scaledSize(prev, scale);
+    return size.width === current.width && size.height === current.height;
+  });
+  return matched === undefined || matched === 1 ? fitSize(next) : scaledSize(next, matched);
 }
 
 export function clampSize(value: number): number {
@@ -49,7 +58,7 @@ export function defaultSettings(media: GifStudioMedia): ExportSettings {
     ? Math.min(FPS_MAX, Math.max(FPS_MIN, sourceFps))
     : Math.min(DEFAULT_VIDEO_FPS, Math.max(FPS_MIN, sourceFps));
   return {
-    ...fitOriginal(media),
+    ...fitSize(media),
     fps,
     quality: 80,
     speed: 1,
@@ -71,14 +80,19 @@ export function estimateBytes(start: number, end: number, s: ExportSettings): nu
   return Math.round(frames * s.width * s.height * bytesPerPixel);
 }
 
-export function toExportOptions(start: number, end: number, s: ExportSettings): GifExportOptions {
+export function toExportOptions(
+  range: { start: number; end: number },
+  s: ExportSettings,
+  crop: GifCropRect | null,
+): GifExportOptions {
   return {
-    start,
-    end,
+    start: range.start,
+    end: range.end,
     width: s.width,
     height: s.height,
     fps: s.fps,
     quality: s.quality,
     speed: s.speed,
+    crop,
   };
 }

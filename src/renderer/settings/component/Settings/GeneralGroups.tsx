@@ -52,7 +52,6 @@ type GeneralGroupProps = {
   setMisc: Dispatch<SetStateAction<MiscConfig>>;
 };
 
-/** 이미지 캡처 후 동작 — 에디터 / 바로 복사 / 퀵 액세스 썸네일. */
 function AfterCaptureRow({ t, misc, setMisc }: GeneralGroupProps): JSX.Element {
   return (
     <Row label={t.afterCapture} htmlFor="afterCapture">
@@ -62,6 +61,7 @@ function AfterCaptureRow({ t, misc, setMisc }: GeneralGroupProps): JSX.Element {
         options={[
           { value: 'editor', label: t.afterCaptureEditor },
           { value: 'clipboard', label: t.afterCaptureClipboard },
+          { value: 'annotate', label: t.afterCaptureAnnotate },
         ]}
         onChange={(value): void => setMisc((prev) => ({ ...prev, afterCapture: value }))}
       />
@@ -148,10 +148,12 @@ export function GeneralGroup({ t, misc, setMisc }: GeneralGroupProps): JSX.Eleme
 type RecordInputRowsProps = {
   t: Strings;
   misc: MiscConfig;
-  update: (field: 'recordShowClicks' | 'recordShowKeys', value: boolean) => void;
+  update: (
+    field: 'recordShowClicks' | 'recordShowKeys' | 'recordMicrophone' | 'recordSystemAudio',
+    value: boolean,
+  ) => void;
 };
 
-/** GIF·화면 녹화에 클릭 링·단축키 배지를 그릴지 — 두 녹화가 같은 값을 쓴다. */
 function RecordInputRows({ t, misc, update }: RecordInputRowsProps): JSX.Element {
   return (
     <>
@@ -168,6 +170,22 @@ function RecordInputRows({ t, misc, update }: RecordInputRowsProps): JSX.Element
           hint={t.recordShowKeysHint}
           checked={misc.recordShowKeys}
           onChange={(checked): void => update('recordShowKeys', checked)}
+        />
+      </Row>
+      <Row>
+        <Checkbox
+          label={t.recordMicrophone}
+          hint={t.recordMicrophoneHint}
+          checked={misc.recordMicrophone}
+          onChange={(checked): void => update('recordMicrophone', checked)}
+        />
+      </Row>
+      <Row>
+        <Checkbox
+          label={t.recordSystemAudio}
+          hint={t.recordSystemAudioHint}
+          checked={misc.recordSystemAudio}
+          onChange={(checked): void => update('recordSystemAudio', checked)}
         />
       </Row>
     </>

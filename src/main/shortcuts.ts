@@ -47,6 +47,7 @@ export type ShortcutHandlers = {
   onSettings: () => void;
   /** GIF 스튜디오 — 파일 선택부터. */
   onGifStudio: () => void;
+  onCompareCapture: () => void;
 };
 
 /**
@@ -134,6 +135,7 @@ export class ShortcutManager {
       ['history', handlers.onHistory],
       ['openSettings', handlers.onSettings],
       ['gifStudio', handlers.onGifStudio],
+      ['compareCapture', handlers.onCompareCapture],
     ];
 
     const failures: ShortcutFailure[] = [];

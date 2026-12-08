@@ -1,0 +1,43 @@
+@import '../../design-system/asset/base.css';
+
+html,
+body,
+#root {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: transparent;
+  user-select: none;
+}
+
+#root {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.compare-capture {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+.compare-capture__badge {
+  color: var(--hud-label-secondary);
+  font-size: var(--text-footnote);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.compare-capture__text {
+  color: var(--hud-label);
+  font-size: var(--text-subhead);
+  white-space: nowrap;
+}
+
+.compare-capture__actions {
+  display: inline-flex;
+  gap: var(--space-1);
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}

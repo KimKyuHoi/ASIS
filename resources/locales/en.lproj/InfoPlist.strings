@@ -1,3 +1,4 @@
 /* macOS permission prompt descriptions — English. */
 "NSScreenCaptureUsageDescription" = "ASIS needs Screen Recording permission to capture your screen.";
 "NSAccessibilityUsageDescription" = "ASIS needs Accessibility permission to detect UI elements automatically.";
+"NSMicrophoneUsageDescription" = "ASIS needs Microphone permission to record your voice in screen recordings.";

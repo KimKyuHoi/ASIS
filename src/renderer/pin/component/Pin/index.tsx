@@ -6,6 +6,8 @@ import { usePinImage } from '../../hook/usePinImage';
 import { usePinLock } from '../../hook/usePinLock';
 import { usePinInput } from '../../hook/usePinInput';
 import { usePinWindowSize } from '../../hook/usePinWindowSize';
+import { usePinFocus } from '../../hook/usePinFocus';
+import { EscHint } from './EscHint';
 import { LockChip } from './LockChip';
 import { StateToast } from './StateToast';
 
@@ -17,12 +19,15 @@ import { StateToast } from './StateToast';
  *   - 고정   : (click-through) 좌상단 잠금 칩이 *항상* 보인다. hover 하면 칩이 펼쳐져
  *             해제 방법을 알리고, 이미지가 옅어져 아래 창이 비친다 — 클릭이 아래로
  *             간다는 것을 눈으로 확인시킨다. forward:true 라 고정 중에도 hover 를 받는다.
+ *   - 포커스: 강조색 테두리 + 우하단 'esc 닫기' 칩 — 지금 키 입력(ESC·X·회전)이 이 핀에
+ *             먹힌다는 것을 보여 준다. 포커스를 잃으면 다시 일반 외양으로 돌아간다.
  *   - 전환 시: 가운데 HUD 토스트로 "클릭 통과 켜짐/꺼짐" 을 잠깐 띄운다.
  */
 export default function Pin(): JSX.Element {
   const [view, dispatch] = useReducer(pinViewReducer, INITIAL_PIN_VIEW);
   const image = usePinImage(dispatch);
   const lock = usePinLock();
+  const focused = usePinFocus();
   const t = pinStrings[useLanguage()];
   usePinInput(dispatch, lock.toggle);
   usePinWindowSize(image, view);
@@ -31,7 +36,10 @@ export default function Pin(): JSX.Element {
     return <div className="pin-placeholder" />;
   }
 
-  const rootClass = lock.clickThrough ? 'pin pin--locked' : 'pin';
+  const showFocus = focused && !lock.clickThrough;
+  const rootClass = ['pin', lock.clickThrough && 'pin--locked', showFocus && 'pin--focused']
+    .filter(Boolean)
+    .join(' ');
   const imageStyle: CSSProperties = { transform: imageTransform(view) };
 
   return (
@@ -48,6 +56,7 @@ export default function Pin(): JSX.Element {
           <span className="pin__close-glyph">×</span>
         </button>
       )}
+      {showFocus ? <EscHint label={t.escToClose} /> : null}
       {lock.toast ? (
         <StateToast
           key={lock.toast.id}

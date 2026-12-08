@@ -1,8 +1,11 @@
 import { getLanguage } from '../../shared/i18n/language';
-import type { GuideDraft, GuideDraftStep } from '../../shared/step-guide';
+import type { GuideDraft } from '../../shared/step-guide';
 import { tGuide } from './guideCopy';
+import { escapeHtml, jsonForScript } from './guideEscape';
+import { renderBar, renderStepHtml } from './guideMarkup';
 import { GUIDE_RUNTIME_JS } from './guideRuntime';
 import { GUIDE_CSS } from './guideTheme';
+import { GUIDE_EDIT_CSS } from './guideThemeEdit';
 
 /**
  * 스텝바이스텝 가이드 문서 생성 — 순수 문자열 생성(부수효과 없음).
@@ -15,7 +18,7 @@ import { GUIDE_CSS } from './guideTheme';
  *   - 이미지는 data URL 로 임베드 → 메신저로 파일 하나만 보내면 오프라인에서 열린다.
  *   - 본문은 정적 HTML 이라 스크립트 없이도(미리보기·인쇄) 그대로 읽힌다.
  *   - 인라인 런타임(guideRuntime)이 [편집]/[저장]을 붙여, 받은 사람도 브라우저에서
- *     문구를 고치고 다시 저장할 수 있다.
+ *     문구·순서를 고치고 이미지에 주석을 그려 다시 저장할 수 있다.
  */
 
 /**
@@ -84,31 +87,22 @@ export function defaultTitle(guide: Guide): string {
   return tGuide().defaultTitle(only);
 }
 
-/** HTML/속성에 넣기 전 텍스트 이스케이프 — XSS/깨짐 방지. */
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-/** <script type="application/json"> 안에 넣을 JSON — "</script>" 조기 종료 방지. */
-function jsonForScript(value: unknown): string {
-  return JSON.stringify(value).replace(/</g, '\\u003c');
-}
-
 /** 문서 HTML 생성 — 편집 창에서 확정된 초안을 받는다. 항상 보기 모드로 열린다. */
 export function toHtml(doc: GuideDraft): string {
   const t = tGuide();
-  const stepsHtml = doc.steps.map((s, i) => renderStepHtml(s, i + 1)).join('\n');
+  const stepsHtml = doc.steps.map((s, i) => renderStepHtml(t, s, i + 1)).join('\n');
+  const n = doc.steps.length;
   // 런타임이 쓰는 UI 문구만 골라 넘긴다(함수 값은 JSON 으로 못 넘김).
   const runtimeUi = {
     countTemplate: t.countTemplate,
-    removeConfirm: t.removeConfirm,
+    countTemplateOne: t.countTemplateOne,
+    stepAltTemplate: t.stepAltTemplate,
     fileFallback: t.fileFallback,
+    stepRemoved: t.stepRemoved,
+    undo: t.undo,
+    textPrompt: t.textPrompt,
   };
+  const count = (n === 1 ? t.countTemplateOne : t.countTemplate).replace('{n}', String(n));
 
   return `<!doctype html>
 <html lang="${getLanguage()}">
@@ -117,18 +111,13 @@ export function toHtml(doc: GuideDraft): string {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="generator" content="ASIS" />
 <title>${escapeHtml(doc.title || t.fileFallback)}</title>
-<style>${GUIDE_CSS}</style>
+<style>${GUIDE_CSS}${GUIDE_EDIT_CSS}</style>
 </head>
 <body data-mode="view">
-<div class="bar">
-  <span class="bar__hint">${escapeHtml(t.editingHint)}</span>
-  <button type="button" class="btn" data-action="edit" title="${escapeHtml(t.editTitle)}">${escapeHtml(t.edit)}</button>
-  <button type="button" class="btn" data-action="view" title="${escapeHtml(t.doneTitle)}">${escapeHtml(t.done)}</button>
-  <button type="button" class="btn btn--primary" data-action="save" title="${escapeHtml(t.saveTitle)}">${escapeHtml(t.save)}</button>
-</div>
+${renderBar(t)}
 <main class="doc">
   <header>
-    <p class="eyebrow">${escapeHtml(t.eyebrow)} · <span data-count>${escapeHtml(t.countTemplate.replace('{n}', String(doc.steps.length)))}</span></p>
+    <p class="eyebrow">${escapeHtml(t.eyebrow)} · <span data-count>${escapeHtml(count)}</span></p>
     <h1 class="title" data-field="title" data-single-line data-placeholder="${escapeHtml(t.titlePlaceholder)}">${escapeHtml(doc.title)}</h1>
     <p class="desc" data-field="description" data-placeholder="${escapeHtml(t.descriptionPlaceholder)}">${escapeHtml(doc.description)}</p>
     <p class="meta">${escapeHtml(t.createdAt(formatDate(doc.createdAt)))}</p>
@@ -143,31 +132,4 @@ ${stepsHtml}
 </body>
 </html>
 `;
-}
-
-function renderStepHtml(step: GuideDraftStep, order: number): string {
-  const t = tGuide();
-  const alt = escapeHtml(t.stepAlt(order));
-  const app = step.appName ? `<span class="step__app">${escapeHtml(step.appName)}</span>` : '';
-
-  // 클릭 위치 표시(빨간 동그라미)는 편집 창에서 기본 주석으로 들어가 이미지에 합성돼 온다 —
-  // 사용자가 옮기거나 지울 수 있게 하려고 문서에서 따로 그리지 않는다.
-  return `    <li class="step" data-kind="${step.kind}">
-      <div class="step__head">
-        <span class="step__num" aria-hidden="true"></span>
-        <div class="step__body">
-          ${app}
-          <h2 class="step__caption" data-field="caption" data-single-line data-placeholder="${escapeHtml(t.captionPlaceholder)}">${escapeHtml(step.caption)}</h2>
-          <p class="step__note" data-field="note" data-placeholder="${escapeHtml(t.notePlaceholder)}">${escapeHtml(step.note)}</p>
-        </div>
-        <div class="step__tools">
-          <button type="button" class="tool" data-action="up" title="${escapeHtml(t.moveUp)}">↑</button>
-          <button type="button" class="tool" data-action="down" title="${escapeHtml(t.moveDown)}">↓</button>
-          <button type="button" class="tool tool--danger" data-action="remove">${escapeHtml(t.remove)}</button>
-        </div>
-      </div>
-      <figure class="shot">
-        <img src="${step.imageDataUrl}" alt="${alt}" width="${step.width}" height="${step.height}" />
-      </figure>
-    </li>`;
 }

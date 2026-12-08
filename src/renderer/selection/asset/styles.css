@@ -79,6 +79,7 @@ body {
 .hover-info,
 .chip,
 .hint,
+.aspect-bar,
 .magnifier,
 .ruler-edge__label,
 .measure-label {
@@ -264,6 +265,59 @@ body {
   width: var(--border-thin);
   height: var(--space-3);
   background: var(--hud-border);
+}
+
+.aspect-bar {
+  position: fixed;
+  top: var(--space-4);
+  left: 50%;
+  z-index: var(--z-popover);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-hud);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-capsule);
+  font-size: var(--text-callout);
+  cursor: default;
+  pointer-events: auto;
+  transform: translateX(-50%);
+  transition:
+    opacity var(--duration-mid) var(--ease-mac),
+    transform var(--duration-mid) var(--ease-mac);
+}
+
+.aspect-bar--hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(calc(-1 * var(--space-2)));
+}
+
+.aspect-bar__label,
+.aspect-bar__keys {
+  color: var(--hud-label-secondary);
+  white-space: nowrap;
+}
+
+.aspect-bar__custom {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.aspect-bar__field {
+  position: relative;
+  width: 72px; /* token-ok: "16:9" 같은 짧은 비율 한 줄 */
+}
+
+.aspect-bar__field .ds-field__error {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--hud-bg);
+  white-space: nowrap;
 }
 
 /* ── 돋보기 (색상 확인) ───────────────────────────── */
@@ -507,7 +561,8 @@ body {
     animation: none;
   }
 
-  .hint {
+  .hint,
+  .aspect-bar {
     transition: none;
   }
 }
