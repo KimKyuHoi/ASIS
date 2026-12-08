@@ -1,10 +1,11 @@
 import { UserFacingError } from '../userFacingError';
+import { cropFilter, cropProblem } from './cropFilter';
 import type { FfmpegJob } from './ffmpeg';
 import { tGifStudio } from './strings';
 import type { GifExportOptions, GifStudioMedia } from './types';
 
 /**
- * GIF 스튜디오 내보내기 — 트림·속도·FPS·리사이즈·주석 오버레이를 한 번의
+ * GIF 스튜디오 내보내기 — 트림·속도·FPS·영역 자르기·리사이즈·주석 오버레이를 한 번의
  * ffmpeg filter_complex 로 처리하고, palettegen → paletteuse 2-pass 로 GIF 를 만든다.
  *
  * capture/gif.ts 의 encodeGif 와 같은 palette 2-pass 이지만, 그쪽은 PNG 프레임
@@ -43,6 +44,12 @@ function validateExportOptions(o: GifExportOptions, media: GifStudioMedia): void
       throw invalid(`GIF 내보내기 ${name} 은 ${min}~${max}${integer ? ' 정수' : ''}: ${value}`);
     }
   }
+  validateCrop(o, media);
+}
+
+function validateCrop(o: GifExportOptions, media: GifStudioMedia): void {
+  const problem = o.crop === null ? null : cropProblem(o.crop, media);
+  if (problem !== null) throw invalid(`GIF 내보내기 ${problem}`);
 }
 
 /** 설정 값 오류 — 사용자에겐 일반 안내, 어떤 값이 틀렸는지는 로그용 detail. */
@@ -67,6 +74,8 @@ export type ExportSpec = {
 function buildExportArgs({ media, options, overlayPath, outputPath }: ExportSpec): string[] {
   const { start, end, width, height, fps, speed } = options;
   const duration = end - start;
+  const crop = cropFilter(options.crop);
+  const resize = [crop, `scale=${width}:${height}:flags=lanczos`].filter((f) => f !== null);
   const input: string[] = [];
   const chain: string[] = [];
 
@@ -81,7 +90,7 @@ function buildExportArgs({ media, options, overlayPath, outputPath }: ExportSpec
   chain.push(
     `setpts=(PTS-STARTPTS)/${speed}`,
     `fps=${fps}`,
-    `scale=${width}:${height}:flags=lanczos`,
+    ...resize,
   );
 
   const graph: string[] = [`[0:v]${chain.join(',')}[base]`];
@@ -91,7 +100,7 @@ function buildExportArgs({ media, options, overlayPath, outputPath }: ExportSpec
     // 구간별 주석 PNG 를 이은 concat 입력 하나 — 출력 시간축(0 부터)과 같은 타임라인이다.
     // 마지막 PNG 는 eof_action=repeat 로 끝까지 유지 (부동소수 끝자락 1프레임 대비).
     input.push('-f', 'concat', '-safe', '0', '-i', overlayPath);
-    graph.push(`[1:v]fps=${fps},scale=${width}:${height}:flags=lanczos,format=rgba[ann]`);
+    graph.push(`[1:v]fps=${fps},${resize.join(',')},format=rgba[ann]`);
     graph.push(`[${last}][ann]overlay=0:0:format=auto:eof_action=repeat[comp]`);
     last = 'comp';
   }
