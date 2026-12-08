@@ -8,6 +8,8 @@
  *   일반 hover : 흰 헤어라인 프레임(--frame-line) + 닫기 버튼 — 캡처 프레임과 같은 모티프.
  *   고정       : 강조색 테두리 + 잠금 칩이 *항상* 보인다.
  *   고정 hover : 칩에 해제 방법이 펼쳐지고 이미지가 옅어진다(아래 창이 비침).
+ *   포커스     : 강조색 테두리 + 닫기 버튼 + 우하단 'esc 닫기' 칩이 hover 없이도 보인다 —
+ *                지금 키 입력이 이 핀으로 간다는 표시. 포커스를 잃으면 일반 외양으로.
  */
 
 html,
@@ -77,6 +79,13 @@ body,
   opacity: 1;
 }
 
+.pin--focused .pin__frame {
+  opacity: 1;
+  box-shadow:
+    inset 0 0 0 1px var(--accent),
+    inset 0 0 0 2px var(--frame-line-edge);
+}
+
 .pin--locked .pin__frame {
   opacity: 1;
   box-shadow:
@@ -110,7 +119,8 @@ body,
   app-region: no-drag;
 }
 
-.pin:hover .pin__close {
+.pin:hover .pin__close,
+.pin--focused .pin__close {
   opacity: 1;
 }
 
@@ -174,6 +184,54 @@ body,
 
 .pin--locked:hover .pin-chip__hint {
   display: block;
+}
+
+.pin-esc {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 4px;
+  border: 0.5px solid var(--hud-border);
+  border-radius: var(--radius-control);
+  background: var(--hud-bg);
+  box-shadow: var(--hud-shadow);
+  color: var(--hud-label-secondary);
+  font-size: var(--text-subhead);
+  line-height: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: pin-esc-in var(--duration-slow) var(--ease-mac);
+}
+
+.pin-esc__key {
+  padding: 0 4px;
+  border-radius: var(--keycap-radius);
+  background: var(--keycap-bg);
+  box-shadow: var(--keycap-shadow);
+  color: var(--keycap-label);
+  font-family: var(--font-ui);
+  font-size: var(--text-subhead);
+  font-weight: var(--weight-medium);
+}
+
+@keyframes pin-esc-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 140px), (max-height: 60px) {
+  .pin-esc {
+    display: none;
+  }
 }
 
 /* ── 상태 전환 토스트 ─────────────────────────────────────────────── */
