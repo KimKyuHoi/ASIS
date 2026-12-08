@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 const outDir = fileURLToPath(new URL('../../docs/', import.meta.url));
 const ssrEntry = new URL('../dist/ssr/entry-server.mjs', import.meta.url);
 
-const { ALL_PAGES, pageFile, renderPage, renderSitemap, renderLlmsTxt } = await import(ssrEntry.href);
+const { ALL_PAGES, pageFile, renderPage, renderSitemap, renderLlmsTxt } =
+  await import(ssrEntry.href);
 
 // 클라이언트 빌드가 방금 쓴 index.html 이 템플릿이다(에셋 해시가 들어 있다).
 // 프리렌더 홈이 같은 파일을 덮어쓰므로, 덮어쓰기 전에 한 번만 읽는다.
@@ -18,7 +19,7 @@ for (const marker of ['<!--app-head-->', '<!--app-html-->', '<html lang="en">'])
   if (!template.includes(marker)) throw new Error(`template is missing ${marker} — check landing/index.html`);
 }
 
-for (const page of ALL_PAGES) {
+await Promise.all(ALL_PAGES.map(async (page) => {
   const { html, head } = renderPage(page);
   const output = template
     .replace('<html lang="en">', `<html lang="${page.lang}">`)
@@ -27,10 +28,10 @@ for (const page of ALL_PAGES) {
   const file = `${outDir}${pageFile(page)}`;
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, output);
-  console.log(`prerendered ${pageFile(page)}`);
-}
+  console.info(`prerendered ${pageFile(page)}`);
+}));
 
 const today = new Date().toISOString().slice(0, 10);
 await writeFile(`${outDir}sitemap.xml`, renderSitemap(today));
 await writeFile(`${outDir}llms.txt`, renderLlmsTxt());
-console.log('wrote sitemap.xml, llms.txt');
+console.info('wrote sitemap.xml, llms.txt');

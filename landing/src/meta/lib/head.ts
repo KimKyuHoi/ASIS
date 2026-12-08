@@ -31,7 +31,9 @@ export function renderHead(page: Page): string {
   const { title, description } = meta.pages[page.route];
   const url = pageUrl(page);
   const image = ogImageUrl(page.lang);
-  const otherLocales = LANGUAGES.filter((l) => l !== page.lang).map((l) => META_STRINGS[l].ogLocale);
+  const otherLocales = LANGUAGES
+    .filter((l) => l !== page.lang)
+    .map((l) => META_STRINGS[l].ogLocale);
 
   const tags = [
     `<title>${escapeAttr(title)}</title>`,

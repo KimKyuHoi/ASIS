@@ -370,6 +370,13 @@ export default defineConfig(
     },
   },
 
+  {
+    files: ['landing/src/entry-server.tsx'],
+    rules: {
+      'react-refresh/only-export-components': 'off',
+    },
+  },
+
   // .d.ts — 글로벌 타입 augment 등은 interface가 필요
   {
     files: ['**/*.d.ts'],
