@@ -195,9 +195,12 @@ button:disabled {
 .tool:hover:not(.tool--active),
 .stroke:hover:not(.stroke--active),
 .radius:hover:not(.radius--active),
-.dash:hover:not(.dash--active),
+.dash:hover:not(.dash--active) {
+  background: var(--surface-hover);
+}
+
 /* 파일 선택 label(첨부) 은 button 이 아니라 :disabled 가 안 걸린다 — aria-disabled 로 같은 모양. */
-.iconbtn[aria-disabled="true"] {
+.iconbtn[aria-disabled='true'] {
   opacity: var(--opacity-disabled);
   pointer-events: none;
 }
