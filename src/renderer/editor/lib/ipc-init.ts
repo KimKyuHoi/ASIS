@@ -2,6 +2,7 @@ import { useEditorStore } from './store';
 import { setEditorHotkeys } from './editor-hotkeys';
 import { clearDecoded } from './decoded-images';
 import { openProject, parseProject } from './editor-project';
+import { markSaved } from './unsaved-marker';
 
 /**
  * Editor 윈도우의 IPC bridge 초기화 — *모듈 스코프 single init*.
@@ -34,6 +35,7 @@ export function ensureEditorIpcBridge(): void {
     console.info(`[asis editor] onLoadImage bytes=${dataUrl.length} w=${w} h=${h}`);
     clearDecoded();
     useEditorStore.getState().loadImage(dataUrl, w, h);
+    markSaved();
   });
 
   // 다시 편집 — 히스토리 [편집]. 배경과 도형을 함께 받는다 (onLoadImage 와 같은 수명).
@@ -43,6 +45,7 @@ export function ensureEditorIpcBridge(): void {
     console.info(`[asis editor] onLoadProject shapes=${String(project.shapes.length)}`);
     clearDecoded();
     openProject(project);
+    markSaved();
   });
 
   // 도구 단축키 표 — 저장값을 한 번 받고, 이후 환경설정 저장 push 를 반영한다.

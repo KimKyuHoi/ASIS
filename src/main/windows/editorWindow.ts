@@ -20,6 +20,8 @@ import { loadImageFile } from '../image-studio/imageFile';
 import { loadSource, toLoaded, type LoadedCapture, type SessionSource } from './editorSource';
 import type { EditorProjectData } from '../../shared/editor-project';
 import { hiddenWindows } from './hiddenWindows';
+import { hasUnsavedEdits } from '../gif-studio/replaceGuard';
+import { askDiscardIfUnsaved, confirmEditorDiscard } from './studioClose';
 
 // 기존 import 경로(index.ts 등) 유지 — 결과 타입은 세션 IPC 쪽에 산다.
 export type { EditorResult };
@@ -64,7 +66,7 @@ export class EditorWindowManager {
    * 끝나면 순서대로 연다. 지금 세션을 취소하고 열면 작업 중인 주석이 경고 없이 사라지고,
    * Finder 에서 여러 장을 열면 마지막 한 장만 남는다.
    */
-  private readonly waiting: (() => void)[] = [];
+  private readonly waiting: { start: () => void; cancel: () => void }[] = [];
   /**
    * 이미지 스튜디오가 파일을 읽는 중 — 세션은 아직 없지만 "바쁨" 으로 본다. 그래야 Finder 에서
    * 여러 장을 열 때 먼저 읽기 시작한 것부터 순서대로 열린다(읽기가 먼저 끝난 순이 아니라).
@@ -192,6 +194,19 @@ export class EditorWindowManager {
     return this.open({ kind: 'image', loaded: toLoaded(file.dataUrl, file.width, file.height) });
   }
 
+  async closeForFeature(): Promise<boolean> {
+    const win = this.win;
+    const settle = this.currentSettleFn;
+    if (!this.active || !settle || !win || win.isDestroyed()) return true;
+    const proceed = await askDiscardIfUnsaved(win, hasUnsavedEdits(win), confirmEditorDiscard);
+    if (this.currentSettleFn !== settle) return true;
+    if (!proceed) return false;
+    const dropped = this.waiting.splice(0);
+    for (const entry of dropped) entry.cancel();
+    settle({ kind: 'canceled' });
+    return true;
+  }
+
   private isBusy(): boolean {
     return this.active || this.loadingImage;
   }
@@ -205,20 +220,21 @@ export class EditorWindowManager {
     setImmediate(() => {
       if (this.isBusy()) return;
       const next = this.waiting.shift();
-      if (next) next();
+      if (next) next.start();
     });
   }
 
   /** 지금 세션이 끝나면 start 를 부른다. 결과는 start 의 결과 그대로. */
   private enqueue(start: () => Promise<EditorResult>): Promise<EditorResult> {
     return new Promise<EditorResult>((resolve, reject) => {
-      this.waiting.push(() => {
-        start().then(resolve, (err: unknown) => {
-          reject(err instanceof Error ? err : new Error(String(err)));
-          // 이 요청이 세션을 열지 못했다(파일 삭제·디코드 실패 등) — settle 이 오지 않으니
-          // 여기서 다음 것을 꺼낸다. 안 그러면 뒤 요청이 전부 멈춘다.
-          this.scheduleDrain();
-        });
+      this.waiting.push({
+        start: () => {
+          start().then(resolve, (err: unknown) => {
+            reject(err instanceof Error ? err : new Error(String(err)));
+            this.scheduleDrain();
+          });
+        },
+        cancel: () => resolve({ kind: 'canceled' }),
       });
       new Notification({
         title: tMain().windows.editorTitle,
