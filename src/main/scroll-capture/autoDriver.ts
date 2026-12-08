@@ -6,15 +6,15 @@ import { getCursorPosition, postScroll, warpCursor } from './scrollEvents';
 /**
  * 자동 스크롤 — 휠 이벤트로 일정량씩 내리고, 화면이 멈추면 다음 단계, 더 안 내려가면 끝.
  *
- * Shottr·Snagit·CleanShot·ShareX 의 관례(자동이 기본, 수동은 보조) 를 따른다. 캡처·이어붙이기는
- * 하지 않는다 — ManualRun 이 계속 찍으며 위치를 추적하고, 여기서는 그 위치(position) 만 보고
- * "멈췄나 / 끝인가 / 사용자가 손댔나" 를 판단한다. 그래서 자동 중에 사용자가 직접 스크롤해도
- * 결과가 끊기지 않는다.
+ * 캡처·이어붙이기는 하지 않는다 — ManualRun 이 계속 찍으며 위치를 추적하고, 여기서는 그
+ * 위치(position) 만 보고 "멈췄나 / 끝인가" 를 판단한다.
  *
  *   - 끝: 스크롤했는데 화면이 END_STREAK 번 연속 안 움직임(ShareX 의 "직전 두 장 동일") → onEnd.
- *   - 사용자 개입: 커서를 영역 중앙에서 옮기거나 위로 스크롤함 → 자동만 멈추고 수동으로 계속.
- *     정지 버튼을 누르러 마우스를 옮기는 것도 여기에 해당한다.
- *   - 방향: 사용자가 알약의 화살표(↑/↓) 로 고른다. CG 휠 부호는 실측상 음수 = 아래로(합성 이벤트는
+ *   - 반대 이동: 무시한다(사용자 개입으로 보지 않음 — judge() 참고).
+ *   - 마우스: 무시한다. 휠 이벤트는 커서 아래 창으로 가므로 매 단계 커서를 영역 중앙으로 다시
+ *     옮긴다 — 사용자가 마우스를 움직여도 자동은 계속된다(사용자 결정). 정지는 단계 사이의 클릭·
+ *     Enter·단축키·ESC.
+ *   - 방향: 사용자가 알약의 화살표(↑/↓) 로 고른다. 도중에 다시 누르면 그 방향으로 새로 시작한다. CG 휠 부호는 실측상 음수 = 아래로(합성 이벤트는
  *     자연스러운 스크롤 설정의 영향을 받지 않음 — 실측). 방향을 스스로 뒤집지 않는다 — 첫 프레임의
  *     가짜 정합 하나로 방향을 뒤집어 중간에 멈춘 적이 있다(실측).
  *
@@ -38,10 +38,11 @@ const NO_MOVE_TIMEOUT_MS = 1000;
 const POLL_MS = 50;
 /** 연속 이만큼 안 움직이면 끝. 한 번은 이벤트 지연일 수 있다. */
 const END_STREAK = 2;
-/** 이 이상 커서가 중앙에서 벗어나면 사용자가 마우스를 잡은 것으로 본다. */
-const CURSOR_SLOP_PT = 3;
+/** 끝났을 때 커서가 중앙에서 이 이상 벗어나 있으면 사용자가 옮긴 것으로 보고 원래 자리로 되돌리지 않는다. */
+const CURSOR_SLOP_PT = 8;
 
-export type AutoEnd = 'ended' | 'manual' | 'stopped';
+/** ended = 끝에 닿음, stopped = 정지·취소·방향 변경. */
+export type AutoEnd = 'ended' | 'stopped';
 
 /** 사용자가 고른 자동 스크롤 방향. */
 export type ScrollDirection = 'up' | 'down';
@@ -53,7 +54,6 @@ export class AutoDriver {
   private readonly wheelSign: number;
   /** 고른 방향으로 갈 때 문서 좌표 y 가 변하는 부호(아래 +1, 위 -1). */
   private readonly expected: number;
-  private confirmed = false;
   private stillStreak = 0;
   private warped = false;
   private readonly isActive: () => boolean;
@@ -75,7 +75,7 @@ export class AutoDriver {
     this.run.setHoldGaps(true);
     await delay(START_DELAY_MS);
     const end = await this.loop().finally(() => {
-      // 자동이 끝나면(수동 전환 포함) 끊김은 다시 보통대로 붙인다.
+      // 자동이 끝나면 끊김은 다시 보통대로 붙인다.
       this.run.setHoldGaps(false);
     });
     // 사용자가 마우스를 잡지 않았다면 커서를 원래 자리로 돌려놓는다.
@@ -86,7 +86,6 @@ export class AutoDriver {
 
   private async loop(): Promise<AutoEnd> {
     if (!this.isActive()) return 'stopped';
-    if (this.userMovedCursor()) return 'manual';
     const before = this.currentY();
     warpCursor(this.center);
     this.warped = true;
@@ -101,13 +100,16 @@ export class AutoDriver {
   private judge(movedY: number): AutoEnd | null {
     const moved = movedY * this.expected;
     if (moved > 0) {
-      this.confirmed = true;
       this.stillStreak = 0;
       return null;
     }
-    // 방향이 확인된 뒤 반대로 움직임 = 사용자가 직접 스크롤했다. 확인 전의 반대 이동은 가짜 정합일
-    // 수 있으니 무시하고 다음 단계를 본다.
-    if (moved < 0) return this.confirmed ? 'manual' : null;
+    // 반대 이동으로는 멈추지 않는다 — 끝에서의 고무줄 반동·지연 로드로 인한 내용 밀림·여백 많은
+    // 화면의 오정합이 "사용자가 손댐" 으로 오인돼 손대지 않았는데 멈췄다(실측: 4회 연속).
+    // 끝 판정(stillStreak) 도 건드리지 않는다 — 반동 뒤 정지가 이어지면 그대로 끝으로 간다.
+    if (moved < 0) {
+      log.info(`[scroll] auto: reverse ${String(movedY)}px ignored`);
+      return null;
+    }
     this.stillStreak += 1;
     return this.stillStreak >= END_STREAK ? 'ended' : null;
   }
