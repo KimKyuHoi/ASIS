@@ -12,7 +12,8 @@ import log from 'electron-log/main';
 import { copyFile, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { configureFloatingWindow, loadRendererPage, preloadPath } from './common';
+import { configureFloatingWindow, loadRendererPage, preloadPath, toHotkeyLabel } from './common';
+import { loadHotkeys } from '../settings';
 import { pickRecorderPlacement } from './recorderPlacement';
 import { ScrollCaptureManager, type ScrollCaptureMode } from '../scroll-capture/scrollCapture';
 import { canPostEvents } from '../scroll-capture/scrollEvents';
@@ -30,8 +31,9 @@ const CHANNEL_GET_PROGRESS = 'scroll-capture:get-progress';
 const CHANNEL_DIRECTION = 'scroll-capture:direction';
 
 /** 방향 선택 화면(↑ ↓ 취소 정지 + 문구) 이 들어가는 폭. */
-const PILL_W = 420;
-const PILL_H = 38;
+const PILL_W = 460;
+/** 알약(38) + 그 아래 안내 줄(자동 스크롤 중 마우스 고정 안내) 이 들어가는 높이. */
+const PILL_H = 66;
 /** 영역 안쪽에 띄울 때 아래 가장자리와의 간격(pt). */
 const INNER_PILL_MARGIN = 24;
 
@@ -69,8 +71,13 @@ export class ScrollCaptureWindowManager {
 
   /**
    * @param rect 캡처 영역(전역 논리 좌표) 겸 알약 placement 계산용 화면 좌표.
+   * @param hooks.onAutoStart 세션에서 처음 자동 스크롤을 시작할 때 한 번 — 호출측이 안내 알림을 띄운다.
+   *   stopKey = 정지 단축키 표기(⌘⇧J), '' = 해제됨.
    */
-  show(rect: Rect): Promise<ScrollCaptureResult> {
+  show(
+    rect: Rect,
+    hooks: { onAutoStart: (stopKey: string) => void },
+  ): Promise<ScrollCaptureResult> {
     if (this.win) {
       return Promise.resolve({ kind: 'canceled' });
     }
@@ -82,12 +89,14 @@ export class ScrollCaptureWindowManager {
     forwardRendererConsole(win);
     // 캡처 영역을 녹화와 같은 테두리로 표시 — rect *바깥* 에만 그려 결과에 섞이지 않는다.
     recordingRegionOverlay.show(rect);
-    loadRendererPage(win, 'scroll-capture', { mode }).catch((err: unknown) => {
+    // 자동 스크롤 중엔 커서가 영역 가운데로 끌려가 마우스로 정지하기 어렵다 — 단축키를 알약에 보인다.
+    const stopKey = toHotkeyLabel(loadHotkeys().scrollCapture);
+    loadRendererPage(win, 'scroll-capture', { mode, stopKey }).catch((err: unknown) => {
       log.error('[scroll] window load failed', err);
     });
 
     return new Promise<ScrollCaptureResult>((resolve) => {
-      this.runSession(win, { rect, mode }, resolve);
+      this.runSession(win, { rect, mode, onAutoStart: () => hooks.onAutoStart(stopKey) }, resolve);
     });
   }
 
@@ -117,10 +126,11 @@ export class ScrollCaptureWindowManager {
   /** IPC·ESC·창 닫힘을 연결하고 캡처를 시작한다. 모든 종료 경로는 settle 하나로 모인다. */
   private runSession(
     win: BrowserWindow,
-    opts: { rect: Rect; mode: ScrollCaptureMode },
+    session: { rect: Rect; mode: ScrollCaptureMode; onAutoStart: () => void },
     resolve: (result: ScrollCaptureResult) => void,
   ): void {
     let settled = false;
+    let autoNoticed = false;
     let esc: EscClaim | null = null;
     const settle = (result: ScrollCaptureResult): void => {
       if (settled) return;
@@ -180,13 +190,19 @@ export class ScrollCaptureWindowManager {
         return;
       }
       this.capture.startAuto(direction);
+      // 방향을 바꿀 때마다 띄우지 않는다 — 세션당 한 번.
+      if (!autoNoticed) {
+        autoNoticed = true;
+        session.onAutoStart();
+      }
     });
     ipcMain.once(CHANNEL_STOP, finish);
     ipcMain.once(CHANNEL_CANCEL, cancelAndSettle);
     win.on('closed', cancelAndSettle);
 
     // 고정 헤더/푸터는 스티처가 프레임 비교로 자동 검출한다(설정 불필요).
-    this.capture.start({ ...opts, onEnd: finish }).catch((err: unknown) => {
+    const { rect, mode } = session;
+    this.capture.start({ rect, mode, onEnd: finish }).catch((err: unknown) => {
       log.error('[scroll] start failed', err);
       settle({ kind: 'failed', error: toError(err) });
     });

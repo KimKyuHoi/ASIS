@@ -17,9 +17,10 @@ import { tScroll } from './strings';
  *
  * 모드 (Shottr·Snagit·CleanShot·ShareX 관례 — 자동이 기본, 수동은 보조)
  *   - auto: 시작하면 캡처는 바로 돌고, 사용자가 알약의 화살표로 방향(↑/↓) 을 고르면
- *     startAuto() 로 autoDriver.ts 가 그 방향으로 스크롤한다. 끝에 닿으면 onEnd. 사용자가 손대면
- *     자동만 멈추고 수동으로 계속 찍는다. 손쉬운 사용 권한이 필요하다(호출측이 확인).
- *   - manual: 사용자가 스크롤하는 만큼만.
+ *     startAuto() 로 autoDriver.ts 가 그 방향으로 스크롤한다. 끝에 닿으면 onEnd. 화살표를 다시
+ *     누르면 그 방향으로 새로 시작한다. 마우스를 움직여도 멈추지 않는다(autoDriver.ts).
+ *     손쉬운 사용 권한이 필요하다(호출측이 확인).
+ *   - manual: 손쉬운 사용 권한이 없을 때만 — 휠 이벤트를 넣을 수 없어 사용자가 스크롤하는 만큼.
  *
  * 룰
  *   - side-effects.md — 파일시스템 + child process lifecycle 은 Class.
@@ -52,9 +53,9 @@ export type StitchReport = {
 type Session = {
   dir: string;
   options: ScrollCaptureOptions;
-  /** 자동 스크롤을 이미 시작했는지 — 화살표를 여러 번 눌러도 한 번만. */
-  autoStarted: boolean;
-  /** 자동 스크롤 promise — 정지·취소가 남은 휠 주입이 끝나길 기다린다. */
+  /** 화살표를 누를 때마다 증가 — 이전 자동 스크롤은 자기 토큰이 아니면 멈춘다. */
+  autoToken: number;
+  /** 자동 스크롤 promise(연쇄) — 정지·취소가 남은 휠 주입이 끝나길 기다린다. */
   auto: Promise<void>;
   source: FrameSource;
   stitcher: ScrollStitcher;
@@ -106,7 +107,7 @@ export class ScrollCaptureManager {
     this.session = {
       dir,
       options,
-      autoStarted: false,
+      autoToken: 0,
       auto: Promise.resolve(),
       source,
       stitcher,
@@ -173,30 +174,41 @@ export class ScrollCaptureManager {
   }
 
   /**
-   * 사용자가 고른 방향으로 자동 스크롤을 시작한다(auto 모드에서 한 번만). 캡처 루프와 따로
-   * 돌며, stop/cancel 은 active 가 꺼지는 것으로 멈춘다.
+   * 사용자가 고른 방향으로 자동 스크롤을 (다시) 시작한다. 이미 돌고 있으면 토큰을 바꿔 멈추게
+   * 하고, 그 마무리(커서 복원 등) 가 끝난 뒤 새 방향으로 시작한다 — 두 드라이버가 동시에 휠을
+   * 넣지 않게. 캡처 루프와 따로 돌며, stop/cancel 은 active 가 꺼지는 것으로 멈춘다.
    */
   startAuto(direction: ScrollDirection): void {
     const session = this.session;
     if (session === null || !this.active) return;
-    if (session.options.mode !== 'auto' || session.autoStarted) return;
-    session.autoStarted = true;
+    if (session.options.mode !== 'auto') return;
+    session.autoToken += 1;
+    const token = session.autoToken;
     log.info(`[scroll] auto start: ${direction}`);
-    session.auto = this.driveAuto(session, direction).catch((err: unknown) => {
-      log.error('[scroll] auto scroll crashed', err);
-    });
+    session.auto = session.auto
+      .then(() => this.driveAuto(session, direction, token))
+      .catch((err: unknown) => {
+        log.error('[scroll] auto scroll crashed', err);
+      });
   }
 
-  /** 자동 스크롤 — 끝에 닿으면 정지 버튼과 같은 흐름(onEnd). 사용자가 손대면 수동으로 계속. */
-  private async driveAuto(session: Session, direction: ScrollDirection): Promise<void> {
+  /** 자동 스크롤 — 끝에 닿으면 정지 버튼과 같은 흐름(onEnd). 마우스 이동과 무관하게 계속. */
+  private async driveAuto(
+    session: Session,
+    direction: ScrollDirection,
+    token: number,
+  ): Promise<void> {
+    // 기다리는 사이 화살표가 또 눌렸으면(연타) 마지막 것만 돈다.
+    if (token !== session.autoToken) return;
     const { options, run } = session;
-    const driver = new AutoDriver(options.rect, run, { direction, isActive: () => this.active });
+    const isActive = (): boolean => this.active && token === session.autoToken;
+    const driver = new AutoDriver(options.rect, run, { direction, isActive });
     try {
       const end = await driver.drive();
       if (end === 'ended' && this.active) options.onEnd();
     } catch (err) {
       // 휠 주입이 실패해도 캡처는 수동으로 계속된다 — 자동만 포기한다.
-      log.error('[scroll] auto scroll failed — 수동으로 계속', err);
+      log.error('[scroll] auto scroll failed — 캡처는 계속(화살표로 재시도)', err);
     }
   }
 

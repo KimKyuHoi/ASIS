@@ -17,8 +17,23 @@ body,
 
 #root {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  gap: var(--space-1);
+}
+
+/* 알약 아래 안내 줄 — 자동 스크롤 중 마우스가 고정된다는 것. 알약과 같은 HUD 배경이라 어떤 화면
+   위에서도 읽힌다. */
+.scroll-capture-notice {
+  margin: 0;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-capsule);
+  background: var(--hud-bg);
+  color: var(--hud-label);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
 }
 
 /* ── 자동 스크롤 방향 선택 알약 ───────────────────────────────────────── */

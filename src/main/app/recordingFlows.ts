@@ -152,7 +152,9 @@ export const handleVideo = (): void => {
 };
 
 function startScrollCapture(rect: RecordRect): void {
-  const showPromise = scrollCaptureWindow.show(rect);
+  const showPromise = scrollCaptureWindow.show(rect, {
+    onAutoStart: (stopKey) => notifyInfo(tScroll().autoNotice(stopKey)),
+  });
   trayManager.refresh();
   // 실패는 아래 then 의 실패 핸들러가 알린다 — 정리 체인에서는 삼키기만 한다.
   showPromise.finally(() => trayManager.refresh()).catch(() => undefined);
