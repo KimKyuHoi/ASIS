@@ -35,6 +35,7 @@ const COMMIT_ADVANCE_RATIO = 0.5;
 const SAFE_REACH_RATIO = 0.85;
 /** 캡처 사이 최소 간격(ms) — main 스레드를 독점하지 않게(~25장/초 상한). */
 const MIN_INTERVAL_MS = 40;
+const HOLD_GAP_TIMEOUT_MS = 1500;
 
 export type ManualProgress = { frames: number; height: number; gaps: number };
 
@@ -57,6 +58,7 @@ export class ManualRun {
    * 정하므로 겹침이 사라졌다면 다른 창이 영역을 덮은 것이다(실측: 그 화면이 끊김으로 붙었다).
    */
   private holdGaps = false;
+  private holdingSince: number | null = null;
 
   constructor(
     private readonly source: FrameSource,
@@ -78,6 +80,7 @@ export class ManualRun {
   /** 자동 스크롤 중 끊김 보류 켜기/끄기(autoDriver.ts). */
   setHoldGaps(hold: boolean): void {
     this.holdGaps = hold;
+    this.holdingSince = null;
   }
 
   /** 지금 화면의 문서 좌표 y 와 마지막으로 움직인 시각. 첫 프레임 전이면 null. */
@@ -121,6 +124,9 @@ export class ManualRun {
       if (this.holdGaps) {
         // 가림이 걷히면 recent 와 다시 맞는다 — 최신 한 장만 들고 기다린다.
         this.pending = [cur];
+        const since = this.holdingSince ?? Date.now();
+        this.holdingSince = since;
+        if (Date.now() - since >= HOLD_GAP_TIMEOUT_MS) await this.commitGap();
         return;
       }
       this.pending.push(cur);
@@ -128,6 +134,7 @@ export class ManualRun {
       return;
     }
     this.pending = [];
+    this.holdingSince = null;
     if (m.shift !== 0) {
       this.direction = Math.sign(m.shift);
       this.movedAt = Date.now();
@@ -184,6 +191,7 @@ export class ManualRun {
   private async commitGap(): Promise<void> {
     const shots = this.pending;
     this.pending = [];
+    this.holdingSince = null;
     const side: Side = this.direction > 0 ? 'bottom' : 'top';
     await this.commitCandidate(side);
     const head = shots[shots.length - 1];
