@@ -14,7 +14,7 @@ import { configureFloatingWindow, loadRendererPage, preloadPath } from './common
 import { pickRecorderPlacement, placeInsideBottom, type Placement } from './recorderPlacement';
 import { SequenceCaptureManager } from '../capture/sequenceCapture';
 import { copyGifToClipboard, nextGifClipboardPath } from '../capture/gifClipboard';
-import { settingsStore } from '../settings';
+import { loadMisc } from '../settings';
 import { claimEsc, type EscClaim } from './escClaim';
 import { inputHighlight } from '../input-highlight/inputHighlight';
 import { recordingRegionOverlay } from './recordingRegionOverlay';
@@ -160,7 +160,7 @@ export class RecorderWindowManager {
   }
 
   private startWhenIdle(session: RecorderSession, rect: RecorderRect): void {
-    const gifFps = settingsStore.get('misc').gifFps;
+    const gifFps = loadMisc().gifFps;
     // [perf] 콜드스타트 진단 — 시퀀스 캡처 시작 지연 확인용.
     const startAt = Date.now();
     const previousEncoding = this.encoding ?? Promise.resolve();
