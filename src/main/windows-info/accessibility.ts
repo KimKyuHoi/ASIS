@@ -37,6 +37,7 @@ type AxFns = {
   createApp: (pid: number) => unknown;
   elementAtPos: (...args: [sys: unknown, x: number, y: number, out: unknown[]]) => number;
   copyAttrValue: (el: unknown, attr: unknown, out: unknown[]) => number;
+  getPid: (el: unknown, out: number[]) => number;
   // batch — 여러 attribute 를 1번의 AX IPC 로 읽는다.
   copyMultipleAttrValues: (
     ...args: [el: unknown, attrs: unknown, options: number, out: unknown[]]
@@ -61,6 +62,7 @@ export function getAxFns(): AxFns {
     createApp: AS.func('CfRef AXUIElementCreateApplication(int)'),
     elementAtPos: AS.func('int32 AXUIElementCopyElementAtPosition(CfRef, float, float, _Out_ CfRef *)'),
     copyAttrValue: AS.func('int32 AXUIElementCopyAttributeValue(CfRef, CfRef, _Out_ CfRef *)'),
+    getPid: AS.func('int32 AXUIElementGetPid(CfRef, _Out_ int *)'),
     copyMultipleAttrValues: AS.func(
       'int32 AXUIElementCopyMultipleAttributeValues(CfRef, CfRef, uint32, _Out_ CfRef *)',
     ),
@@ -76,14 +78,17 @@ export function getAxFns(): AxFns {
   return axFns;
 }
 
-/** 화면 좌표의 가장 구체적인 AXUIElement. 실패 시 null. 호출자가 cfRelease 한다. */
 export function copyElementAtPosition(screenX: number, screenY: number): unknown {
   const f = getAxFns();
   const sys = f.createSystemWide();
   const out: unknown[] = [null];
   const err = f.elementAtPos(sys, screenX, screenY, out);
   cfRelease(sys);
-  return err === kAXErrorSuccess ? out[0] : null;
+  if (err !== kAXErrorSuccess) return null;
+  const pid = [0];
+  if (f.getPid(out[0], pid) === kAXErrorSuccess && pid[0] !== process.pid) return out[0];
+  cfRelease(out[0]);
+  return null;
 }
 
 /** 단일 attribute 값. 실패 시 null. 호출자가 cfRelease 한다. */
