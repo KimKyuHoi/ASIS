@@ -1,9 +1,8 @@
 import { BrowserWindow, ipcMain, screen } from 'electron';
 import { is } from '@electron-toolkit/utils';
-import { HOTKEY_DISABLED } from '../../shared/editor-hotkeys';
 import type { PinClickThroughState, PinLoadPayload } from '../../shared/pin';
 import { loadHotkeys, loadMisc } from '../settings';
-import { loadRendererPage, preloadPath } from './common';
+import { loadRendererPage, preloadPath, toHotkeyLabel } from './common';
 
 const CHANNEL_LOAD_IMAGE = 'pin:load-image';
 const CHANNEL_READY = 'pin:ready';
@@ -11,17 +10,6 @@ const CHANNEL_CLOSE = 'pin:close';
 const CHANNEL_SET_SIZE = 'pin:set-size';
 const CHANNEL_SET_CLICK_THROUGH = 'pin:set-click-through';
 const CHANNEL_CLICK_THROUGH_CHANGED = 'pin:click-through-changed';
-
-/** Electron accelerator → macOS 기호 표기. settings/lib/keyboard-utils 의 toDisplayString 과 같은 규칙. */
-function toHotkeyLabel(accelerator: string): string {
-  if (accelerator === HOTKEY_DISABLED) return '';
-  return accelerator
-    .replace('CommandOrControl', '⌘')
-    .replace('Shift', '⇧')
-    .replace('Alt', '⌥')
-    .split('+')
-    .join('');
-}
 
 /**
  * Pin to Screen — 캡처/어노테이션 결과를 *떠있는 작은 윈도우* 로 표시.

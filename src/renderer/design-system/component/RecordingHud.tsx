@@ -22,6 +22,8 @@ type RecordingHudProps = {
   detailTitle?: string;
   /** 지정하면 녹화가 끝나고 처리 중인 상태 — 스피너 + 이 문구, 버튼은 숨긴다 */
   busyMessage?: string;
+  /** 취소 앞에 놓는 추가 버튼 (예: 스크롤 캡처의 ↑/↓). 없으면 생략. */
+  extraActions?: readonly HudAction[];
   cancel: HudAction;
   stop: HudAction;
 };
@@ -44,6 +46,7 @@ export function RecordingHud({
   detail,
   detailTitle,
   busyMessage,
+  extraActions,
   cancel,
   stop,
 }: RecordingHudProps): JSX.Element {
@@ -69,6 +72,11 @@ export function RecordingHud({
         <span className="ds-recording-hud__detail tabular" title={detailTitle}>{detail}</span>
       )}
       <span className="ds-recording-hud__actions">
+        {extraActions?.map((action) => (
+          <HudButton key={action.label} title={action.title} onClick={action.onClick}>
+            {action.label}
+          </HudButton>
+        ))}
         <HudButton title={cancel.title} onClick={cancel.onClick}>
           {cancel.label}
         </HudButton>

@@ -6,6 +6,21 @@ import {
 } from 'electron';
 import { join } from 'node:path';
 import { is } from '@electron-toolkit/utils';
+import { HOTKEY_DISABLED } from '../../shared/editor-hotkeys';
+
+/**
+ * Electron accelerator → macOS 기호 표기(예: ⌘⇧J). 해제된 단축키는 ''.
+ * settings/lib/keyboard-utils 의 toDisplayString 과 같은 규칙.
+ */
+export function toHotkeyLabel(accelerator: string): string {
+  if (accelerator === HOTKEY_DISABLED) return '';
+  return accelerator
+    .replace('CommandOrControl', '⌘')
+    .replace('Shift', '⇧')
+    .replace('Alt', '⌥')
+    .split('+')
+    .join('');
+}
 
 export type ElementAtResult = {
   x: number;
