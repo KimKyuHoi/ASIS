@@ -13,7 +13,8 @@ import { copyFile, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configureFloatingWindow, loadRendererPage, preloadPath, toHotkeyLabel } from './common';
-import { loadHotkeys } from '../settings';
+import { loadHotkeys, loadMisc } from '../settings';
+import { fitsEditorCanvas } from '../../shared/editor-limits';
 import { pickRecorderPlacement } from './recorderPlacement';
 import { ScrollCaptureManager, type ScrollCaptureMode } from '../scroll-capture/scrollCapture';
 import { canPostEvents } from '../scroll-capture/scrollEvents';
@@ -41,6 +42,11 @@ export type ScrollCaptureResult =
   /** gaps = 겹침을 못 찾아 그대로 이어붙인 구간 수(0 이 아니면 결과에 빈틈·중복이 있을 수 있다). */
   | { kind: 'saved'; path: string; gaps: number } |
   { kind: 'copied'; gaps: number } |
+  /**
+   * 에디터로 넘길 합성 PNG(tmp). 파일 소유권이 호출측으로 넘어간다 — 에디터 세션이 끝날 때
+   * 지운다(editorWindow.show). 설정이 에디터이고 에디터가 감당할 크기일 때만 온다.
+   */
+  { kind: 'stitched'; path: string; gaps: number } |
   { kind: 'canceled' } |
   { kind: 'failed'; error: Error };
 
@@ -49,7 +55,8 @@ export type ScrollCaptureResult =
  *
  * GIF/영상 recorder 알약과 골격이 동일하다(알약 · settle 단일 종료점 · ESC 취소 ·
  * 진행 polling). 다른 점: 사용자가 스크롤하는 동안 찍은 프레임들을 세로 스티칭해 *한 장의
- * 긴 PNG* 를 만들고, 저장 다이얼로그로 PNG 를 저장한다. 진행 polling 채널은 handle 로
+ * 긴 PNG* 를 만들고, 캡처 후 동작 설정(afterCapture)에 따라 에디터로 넘기거나 바로 복사한다.
+ * 에디터가 감당 못 할 길이면 저장 다이얼로그로 PNG 를 저장한다. 진행 polling 채널은 handle 로
  * 등록하므로 settle 에서 removeHandler 필수.
  *
  * placement 계산은 recorderPlacement 모듈을 recorder 들과 공유한다.
@@ -210,6 +217,8 @@ export class ScrollCaptureWindowManager {
 
   private async stitchAndSave(): Promise<ScrollCaptureResult> {
     const tmpPng = join(tmpdir(), `asis-scroll-${String(Date.now())}.png`);
+    // 에디터로 넘기면 파일은 에디터가 지운다 — 그때만 여기서 지우지 않는다.
+    let handedOff = false;
     // 합성 PNG 쓰기가 도중에 실패해도 부분 파일이 남지 않게 stop 부터 정리 범위 안에 둔다.
     try {
       const report = await this.capture.stop(tmpPng);
@@ -218,9 +227,21 @@ export class ScrollCaptureWindowManager {
       log.info(
         `[scroll] stitched ${String(report.frameCount)} frames -> ${String(report.width)}x${String(report.height)} (confident ${String(report.confidentJoins)}, fallback ${String(report.fallbackJoins)})`,
       );
-      return await saveStitchedPng(tmpPng, report.fallbackJoins);
+      const gaps = report.fallbackJoins;
+      const after = loadMisc().afterCapture;
+      if (after === 'clipboard') return copyStitchedPng(tmpPng, gaps);
+      // 'annotate' 는 화면 위 자리(placement)가 있는 캡처용이다 — 스크롤 결과는 화면보다 길어
+      // 이미지 캡처의 placement 없는 경우(captureFlows.runCapture)처럼 에디터로 연다.
+      const sf = screen.getPrimaryDisplay().scaleFactor || 1;
+      if (fitsEditorCanvas(report.width, report.height, sf)) {
+        handedOff = true;
+        return { kind: 'stitched', path: tmpPng, gaps };
+      }
+      // 에디터에서 100% 로 볼 수 없거나 원본 크기 export 가 실패할 수 있는 길이 — 예전처럼 저장한다.
+      log.info(`[scroll] ${String(report.width)}x${String(report.height)} (sf ${String(sf)}) 는 에디터 상한 초과 — 저장 다이얼로그로`);
+      return await saveStitchedPng(tmpPng, gaps);
     } finally {
-      await unlink(tmpPng).catch((err: unknown) => {
+      if (!handedOff) await unlink(tmpPng).catch((err: unknown) => {
         if (!isEnoent(err)) log.warn('[scroll] tmp cleanup failed', err);
       });
     }
@@ -314,14 +335,7 @@ async function saveStitchedPng(tmpPng: string, gaps: number): Promise<ScrollCapt
     defaultPath,
     filters: [{ name: tMain().scroll.pngFilterName, extensions: ['png'] }],
   });
-  if (saveResult.canceled || !saveResult.filePath) {
-    const img = nativeImage.createFromPath(tmpPng);
-    if (img.isEmpty()) {
-      throw new UserFacingError(tScroll().stitchFailed, `합성 PNG 를 읽지 못함 (빈 이미지): ${tmpPng}`);
-    }
-    clipboard.writeImage(img);
-    return { kind: 'copied', gaps };
-  }
+  if (saveResult.canceled || !saveResult.filePath) return copyStitchedPng(tmpPng, gaps);
   try {
     await copyFile(tmpPng, saveResult.filePath);
   } catch (err) {
@@ -331,6 +345,16 @@ async function saveStitchedPng(tmpPng: string, gaps: number): Promise<ScrollCapt
     throw new UserFacingError(tScroll().saveFailed, `scroll png copy 실패: ${String(err)}`);
   }
   return { kind: 'saved', path: saveResult.filePath, gaps };
+}
+
+/** 합성 PNG 를 클립보드로 복사한다 — 바로 복사 설정이거나 저장 다이얼로그를 취소했을 때. */
+function copyStitchedPng(tmpPng: string, gaps: number): ScrollCaptureResult {
+  const img = nativeImage.createFromPath(tmpPng);
+  if (img.isEmpty()) {
+    throw new UserFacingError(tScroll().stitchFailed, `합성 PNG 를 읽지 못함 (빈 이미지): ${tmpPng}`);
+  }
+  clipboard.writeImage(img);
+  return { kind: 'copied', gaps };
 }
 
 function toError(err: unknown): Error {
