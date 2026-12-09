@@ -1,10 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { MAX_STAGE_PX } from '../../../shared/editor-limits';
 import { useEditorStore } from '../lib/store';
-
-// 줌 시 Stage 캔버스 상한 (한 변, CSS px) — 대형 캡처를 최대 배율로 확대하면
-// 캔버스 메모리가 수백 MB 로 튀는 것을 막는다. Retina(2x)에서는 디바이스 픽셀이
-// 이 값의 2배가 되므로 Chromium canvas 한계(16384)의 절반 이하로 잡는다.
-const MAX_STAGE_PX = 4096;
 
 type ZoomAnchor = { imgX: number; imgY: number; clientX: number; clientY: number };
 

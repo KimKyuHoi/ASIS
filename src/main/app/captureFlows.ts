@@ -36,8 +36,8 @@ import { openAnnotate } from './annotateFlow';
  */
 export const OVERLAY_CLOSE_DELAY_MS = 200;
 
-/** 캡처 파일을 에디터로 연다 — 파일은 에디터가 닫힐 때 지운다. */
-const openEditor = (label: string, path: string): void => {
+/** 캡처 파일(tmp)을 에디터로 연다 — 파일은 에디터가 닫힐 때 지운다. 스크롤 캡처도 쓴다. */
+export const openEditor = (label: string, path: string): void => {
   editorWindow.show(path).then(
     (editorResult) => {
       if (editorResult.kind === 'copied') {

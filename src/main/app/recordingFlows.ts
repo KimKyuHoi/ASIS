@@ -15,7 +15,12 @@ import {
   trayManager,
   videoRecorderWindow,
 } from './managers';
-import { OVERLAY_CLOSE_DELAY_MS, rejectIfRecording, whenCaptureAllowed } from './captureFlows';
+import {
+  OVERLAY_CLOSE_DELAY_MS,
+  openEditor,
+  rejectIfRecording,
+  whenCaptureAllowed,
+} from './captureFlows';
 import { openInGifStudio } from './fileOpen';
 import { notifyError, notifyInfo } from './notify';
 
@@ -161,8 +166,9 @@ function startScrollCapture(rect: RecordRect): void {
   if (scrollCaptureWindow.isHidden()) notifyInfo(tMain().scroll.recording);
   showPromise.then(
     (res) => {
-      if (res.kind === 'saved' || res.kind === 'copied') {
-        notifyInfo(res.kind === 'saved' ? tMain().scroll.saved(res.path) : tMain().scroll.copied);
+      if (res.kind === 'saved' || res.kind === 'copied' || res.kind === 'stitched') {
+        if (res.kind === 'stitched') openEditor(tMain().scroll.label, res.path);
+        else notifyInfo(res.kind === 'saved' ? tMain().scroll.saved(res.path) : tMain().scroll.copied);
         // 이어 붙이지 못한 구간이 있으면 결과에 틈·중복이 있을 수 있다고 따로 알린다.
         if (res.gaps > 0) notifyInfo(tScroll().gapsNotice(res.gaps));
       } else if (res.kind === 'failed') {

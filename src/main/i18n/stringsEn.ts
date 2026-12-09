@@ -178,6 +178,7 @@ export const en: MainStrings = {
     },
   },
   scroll: {
+    label: 'Scrolling Capture',
     stopping: 'Stopping scrolling capture…',
     recording: 'Scrolling capture in progress — scroll slowly, then press the shortcut to stop',
     saved: (path: string) => `Scrolling capture saved — ${path}`,

@@ -181,6 +181,8 @@ export const ko = {
     },
   },
   scroll: {
+    /** 에디터 복사 알림·실패 알림의 출처 라벨 — capture.copiedToClipboard(label) */
+    label: '스크롤 캡처',
     stopping: '스크롤 캡처 정지 중…',
     recording: '스크롤 캡처 중 — 천천히 스크롤 후 단축키로 정지',
     saved: (path: string) => `스크롤 캡처 저장 — ${path}`,
