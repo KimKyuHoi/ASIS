@@ -181,11 +181,8 @@ export const en: MainStrings = {
     label: 'Scrolling Capture',
     stopping: 'Stopping scrolling capture…',
     recording: 'Scrolling capture in progress — scroll slowly, then press the shortcut to stop',
-    saved: (path: string) => `Scrolling capture saved — ${path}`,
-    copied: 'Scrolling capture — copied to clipboard',
     failed: (message: string) => `Scrolling capture failed: ${message}`,
     startFailed: (message: string) => `Couldn't start scrolling capture: ${message}`,
-    pngFilterName: 'PNG Image',
   },
   stepGuide: {
     needsAccessibility: 'Step Guide: Accessibility permission required',

@@ -1,27 +1,19 @@
-import {
-  app,
-  BrowserWindow,
-  clipboard,
-  dialog,
-  ipcMain,
-  nativeImage,
-  screen,
-} from 'electron';
+import { BrowserWindow, ipcMain, screen } from 'electron';
 import { is } from '@electron-toolkit/utils';
 import log from 'electron-log/main';
-import { copyFile, unlink } from 'node:fs/promises';
+import { unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { configureFloatingWindow, loadRendererPage, preloadPath, toHotkeyLabel } from './common';
-import { loadHotkeys, loadMisc } from '../settings';
-import { fitsEditorCanvas } from '../../shared/editor-limits';
+import { loadHotkeys } from '../settings';
+import { editorFitScale } from '../../shared/editor-limits';
+import { runProcess } from '../runProcess';
 import { pickRecorderPlacement } from './recorderPlacement';
 import { ScrollCaptureManager, type ScrollCaptureMode } from '../scroll-capture/scrollCapture';
 import { canPostEvents } from '../scroll-capture/scrollEvents';
 import { ensureAccessibilityPermission } from '../windowsInfo';
 import { recordingRegionOverlay } from './recordingRegionOverlay';
 import type { Rect } from '../scroll-capture/frameSource';
-import { tMain } from '../i18n/strings';
 import { tScroll } from '../scroll-capture/strings';
 import { UserFacingError } from '../userFacingError';
 import { claimEsc, type EscClaim } from './escClaim';
@@ -39,14 +31,18 @@ const PILL_H = 66;
 const INNER_PILL_MARGIN = 24;
 
 export type ScrollCaptureResult =
-  /** gaps = 겹침을 못 찾아 그대로 이어붙인 구간 수(0 이 아니면 결과에 빈틈·중복이 있을 수 있다). */
-  | { kind: 'saved'; path: string; gaps: number } |
-  { kind: 'copied'; gaps: number } |
   /**
-   * 에디터로 넘길 합성 PNG(tmp). 파일 소유권이 호출측으로 넘어간다 — 에디터 세션이 끝날 때
-   * 지운다(editorWindow.show). 설정이 에디터이고 에디터가 감당할 크기일 때만 온다.
+   * 에디터(이미지 스튜디오)로 넘길 합성 PNG(tmp). 파일 소유권이 호출측으로 넘어간다 — 에디터
+   * 세션이 끝날 때 지운다(editorWindow.show).
+   * gaps = 겹침을 못 찾아 그대로 이어붙인 구간 수(0 이 아니면 결과에 빈틈·중복이 있을 수 있다).
+   * downscaled = 에디터 export 상한을 넘어 줄였을 때의 원래 물리 크기 (안 줄였으면 null).
    */
-  { kind: 'stitched'; path: string; gaps: number } |
+  | {
+    kind: 'stitched';
+    path: string;
+    gaps: number;
+    downscaled: { fromW: number; fromH: number; toW: number; toH: number } | null;
+  } |
   { kind: 'canceled' } |
   { kind: 'failed'; error: Error };
 
@@ -55,8 +51,8 @@ export type ScrollCaptureResult =
  *
  * GIF/영상 recorder 알약과 골격이 동일하다(알약 · settle 단일 종료점 · ESC 취소 ·
  * 진행 polling). 다른 점: 사용자가 스크롤하는 동안 찍은 프레임들을 세로 스티칭해 *한 장의
- * 긴 PNG* 를 만들고, 캡처 후 동작 설정(afterCapture)에 따라 에디터로 넘기거나 바로 복사한다.
- * 에디터가 감당 못 할 길이면 저장 다이얼로그로 PNG 를 저장한다. 진행 polling 채널은 handle 로
+ * 긴 PNG* 를 만들고, 캡처 후 동작 설정과 무관하게 항상 에디터(이미지 스튜디오)로 넘긴다 —
+ * 결과를 눈으로 확인한 뒤 복사·저장하게 한다. 에디터 export 상한을 넘는 길이는 줄여서 넘긴다. 진행 polling 채널은 handle 로
  * 등록하므로 settle 에서 removeHandler 필수.
  *
  * placement 계산은 recorderPlacement 모듈을 recorder 들과 공유한다.
@@ -181,7 +177,7 @@ export class ScrollCaptureWindowManager {
       esc?.release();
       // 스티칭 시작을 알려 알약을 'stitching' 상태로 전환.
       if (!win.isDestroyed()) win.webContents.send('scroll-capture:stitching');
-      this.stitchAndSave().then(settle, (err: unknown) => {
+      this.stitchForEditor().then(settle, (err: unknown) => {
         log.error('[scroll] stop failed', err);
         settle({ kind: 'failed', error: toError(err) });
       });
@@ -215,7 +211,7 @@ export class ScrollCaptureWindowManager {
     });
   }
 
-  private async stitchAndSave(): Promise<ScrollCaptureResult> {
+  private async stitchForEditor(): Promise<ScrollCaptureResult> {
     const tmpPng = join(tmpdir(), `asis-scroll-${String(Date.now())}.png`);
     // 에디터로 넘기면 파일은 에디터가 지운다 — 그때만 여기서 지우지 않는다.
     let handedOff = false;
@@ -228,18 +224,11 @@ export class ScrollCaptureWindowManager {
         `[scroll] stitched ${String(report.frameCount)} frames -> ${String(report.width)}x${String(report.height)} (confident ${String(report.confidentJoins)}, fallback ${String(report.fallbackJoins)})`,
       );
       const gaps = report.fallbackJoins;
-      const after = loadMisc().afterCapture;
-      if (after === 'clipboard') return copyStitchedPng(tmpPng, gaps);
-      // 'annotate' 는 화면 위 자리(placement)가 있는 캡처용이다 — 스크롤 결과는 화면보다 길어
-      // 이미지 캡처의 placement 없는 경우(captureFlows.runCapture)처럼 에디터로 연다.
-      const sf = screen.getPrimaryDisplay().scaleFactor || 1;
-      if (fitsEditorCanvas(report.width, report.height, sf)) {
-        handedOff = true;
-        return { kind: 'stitched', path: tmpPng, gaps };
-      }
-      // 에디터에서 100% 로 볼 수 없거나 원본 크기 export 가 실패할 수 있는 길이 — 예전처럼 저장한다.
-      log.info(`[scroll] ${String(report.width)}x${String(report.height)} (sf ${String(sf)}) 는 에디터 상한 초과 — 저장 다이얼로그로`);
-      return await saveStitchedPng(tmpPng, gaps);
+      // 캡처 후 동작 설정(바로 복사·주석)과 무관하게 에디터로 연다 — 스크롤 결과는 화면보다 길어
+      // 찍힌 내용을 확인하고 나서 복사·저장하는 편이 맞다. 주석(제자리)은 화면 위 자리가 없어 못 쓴다.
+      const downscaled = await fitToEditor(tmpPng, report.width, report.height);
+      handedOff = true;
+      return { kind: 'stitched', path: tmpPng, gaps, downscaled };
     } finally {
       if (!handedOff) await unlink(tmpPng).catch((err: unknown) => {
         if (!isEnoent(err)) log.warn('[scroll] tmp cleanup failed', err);
@@ -324,37 +313,30 @@ function forwardRendererConsole(win: BrowserWindow): void {
   });
 }
 
-/**
- * 합성된 임시 PNG 를 저장 다이얼로그로 저장. 다이얼로그를 취소하면 클립보드로 복사해 결과를 잃지 않는다.
- * 복사 실패(권한·디스크 부족) 는 'saved' 로 보고하지 않는다 — 결과를 클립보드에 살려 두고 throw 해
- * 호출측이 'failed' 로 알리게 한다(임시 파일은 호출측 finally 에서 지워지므로 여기서 살려야 한다).
- */
-async function saveStitchedPng(tmpPng: string, gaps: number): Promise<ScrollCaptureResult> {
-  const defaultPath = join(app.getPath('pictures'), `ASIS-scroll-${String(Date.now())}.png`);
-  const saveResult = await dialog.showSaveDialog({
-    defaultPath,
-    filters: [{ name: tMain().scroll.pngFilterName, extensions: ['png'] }],
-  });
-  if (saveResult.canceled || !saveResult.filePath) return copyStitchedPng(tmpPng, gaps);
-  try {
-    await copyFile(tmpPng, saveResult.filePath);
-  } catch (err) {
-    log.error('[scroll] png copy failed', err);
-    const img = nativeImage.createFromPath(tmpPng);
-    if (!img.isEmpty()) clipboard.writeImage(img);
-    throw new UserFacingError(tScroll().saveFailed, `scroll png copy 실패: ${String(err)}`);
-  }
-  return { kind: 'saved', path: saveResult.filePath, gaps };
-}
+const SIPS_BIN = '/usr/bin/sips';
 
-/** 합성 PNG 를 클립보드로 복사한다 — 바로 복사 설정이거나 저장 다이얼로그를 취소했을 때. */
-function copyStitchedPng(tmpPng: string, gaps: number): ScrollCaptureResult {
-  const img = nativeImage.createFromPath(tmpPng);
-  if (img.isEmpty()) {
-    throw new UserFacingError(tScroll().stitchFailed, `합성 PNG 를 읽지 못함 (빈 이미지): ${tmpPng}`);
+/**
+ * 에디터는 원본 물리 픽셀 크기의 캔버스로 복사·저장한다 — 그 상한(editor-limits)을 넘으면 긴 변
+ * 기준으로 비율을 유지해 제자리에서 줄인다. main 에서 nativeImage 로 디코드하면 수백 MB 를
+ * main 메모리에 올리므로 별도 프로세스(sips -Z, 이미지 스튜디오의 형식 변환과 같은 도구)에 맡긴다.
+ * 실패는 UserFacingError — 호출측 finally 가 tmp 를 지우고 'failed' 로 알린다.
+ */
+async function fitToEditor(
+  tmpPng: string,
+  w: number,
+  h: number,
+): Promise<{ fromW: number; fromH: number; toW: number; toH: number } | null> {
+  const scale = editorFitScale(w, h);
+  if (scale >= 1) return null;
+  const toW = Math.floor(w * scale);
+  const toH = Math.floor(h * scale);
+  const maxSide = Math.max(toW, toH);
+  const { code, stderr } = await runProcess(SIPS_BIN, ['-Z', String(maxSide), tmpPng], 'sips');
+  if (code !== 0) {
+    throw new UserFacingError(tScroll().downscaleFailed, `sips -Z ${String(maxSide)} exit ${String(code)}: ${stderr}`);
   }
-  clipboard.writeImage(img);
-  return { kind: 'copied', gaps };
+  log.info(`[scroll] ${String(w)}x${String(h)} 는 에디터 상한 초과 — 긴 변 ${String(maxSide)}px 로 축소`);
+  return { fromW: w, fromH: h, toW, toH };
 }
 
 function toError(err: unknown): Error {

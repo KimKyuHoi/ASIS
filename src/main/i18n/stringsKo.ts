@@ -185,11 +185,8 @@ export const ko = {
     label: '스크롤 캡처',
     stopping: '스크롤 캡처 정지 중…',
     recording: '스크롤 캡처 중 — 천천히 스크롤 후 단축키로 정지',
-    saved: (path: string) => `스크롤 캡처 저장 — ${path}`,
-    copied: '스크롤 캡처 — 클립보드에 복사되었습니다',
     failed: (message: string) => `스크롤 캡처 실패: ${message}`,
     startFailed: (message: string) => `스크롤 캡처 시작 실패: ${message}`,
-    pngFilterName: 'PNG 이미지',
   },
   stepGuide: {
     needsAccessibility: '스텝 가이드: 손쉬운 사용 권한이 필요합니다',
