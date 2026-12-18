@@ -166,9 +166,11 @@ function startScrollCapture(rect: RecordRect): void {
   if (scrollCaptureWindow.isHidden()) notifyInfo(tMain().scroll.recording);
   showPromise.then(
     (res) => {
-      if (res.kind === 'saved' || res.kind === 'copied' || res.kind === 'stitched') {
-        if (res.kind === 'stitched') openEditor(tMain().scroll.label, res.path);
-        else notifyInfo(res.kind === 'saved' ? tMain().scroll.saved(res.path) : tMain().scroll.copied);
+      if (res.kind === 'stitched') {
+        // 캡처 후 동작 설정과 무관하게 항상 에디터(이미지 스튜디오) — 확인 후 복사·저장한다.
+        openEditor(tMain().scroll.label, res.path);
+        const { downscaled } = res;
+        if (downscaled) notifyInfo(tScroll().downscaledNotice(downscaled.fromW, downscaled.fromH));
         // 이어 붙이지 못한 구간이 있으면 결과에 틈·중복이 있을 수 있다고 따로 알린다.
         if (res.gaps > 0) notifyInfo(tScroll().gapsNotice(res.gaps));
       } else if (res.kind === 'failed') {

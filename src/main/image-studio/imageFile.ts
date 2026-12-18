@@ -6,6 +6,7 @@ import { runProcess } from '../runProcess';
 import { tMain } from '../i18n/strings';
 import { UserFacingError } from '../userFacingError';
 import { readJpegOrientation, swapsAxes } from './jpegOrientation';
+import { MAX_CANVAS_AREA_PX, MAX_CANVAS_PX } from '../../shared/editor-limits';
 
 /**
  * 이미지 스튜디오 — 기존 이미지 파일을 에디터 배경으로 읽는다. 원본 파일은 읽기만 한다
@@ -25,12 +26,12 @@ const DIRECT_EXTENSIONS = new Set(['png', 'jpg', 'jpeg']);
 const SIPS_BIN = '/usr/bin/sips';
 
 /**
- * 파일 크기·픽셀 상한. 에디터는 원본 픽셀 크기의 캔버스로 export 하므로 Chromium 캔버스 한도
- * (한 변 32767px, 면적 약 2.7억 px) 안쪽이어야 한다. 여유를 두고 한 변 16384px · 1억 px.
+ * 파일 크기·픽셀 상한. 픽셀 상한은 에디터 export 캔버스 상한(editor-limits) — 스크롤 캡처가
+ * 에디터에 넘길 때 줄이는 기준과 같은 값이다.
  */
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
-const MAX_SIDE_PX = 16384;
-const MAX_AREA_PX = 100_000_000;
+const MAX_SIDE_PX = MAX_CANVAS_PX;
+const MAX_AREA_PX = MAX_CANVAS_AREA_PX;
 
 export function isImageStudioFile(path: string): boolean {
   return IMAGE_STUDIO_EXTENSIONS.includes(extname(path).slice(1).toLowerCase());

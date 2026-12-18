@@ -11,7 +11,10 @@ const scrollCaptureMainStrings = defineDict({
     noFrames: '캡처된 화면이 없습니다. 다시 시도해 주세요.',
     frameSizeChanged: '캡처 중 영역 크기가 바뀌어 이어붙일 수 없습니다. 디스플레이 설정을 바꾸지 말고 다시 시도해 주세요.',
     stitchFailed: '캡처한 화면을 이어붙이지 못했습니다.',
-    saveFailed: '파일로 저장하지 못했습니다. 결과는 클립보드에 복사했습니다.',
+    downscaleFailed: '결과가 너무 길어 에디터에 맞게 줄이려 했지만 실패했습니다.',
+    /** 에디터 복사·저장 한도(한 변 16384px)를 넘어 줄였을 때. w×h = 원래 물리 픽셀. */
+    downscaledNotice: (w: number, h: number) =>
+      `결과(${w}×${h}px)가 에디터에서 복사·저장할 수 있는 크기보다 커서 줄여서 열었습니다.`,
     /** stopKey = 스크롤 캡처 단축키 표기(⌘⇧J), '' = 해제됨. */
     autoNotice: (stopKey: string) =>
       stopKey === ''
@@ -25,7 +28,9 @@ const scrollCaptureMainStrings = defineDict({
     noFrames: 'Nothing was captured. Please try again.',
     frameSizeChanged: "The capture area changed size, so the shots can't be stitched. Try again without changing display settings.",
     stitchFailed: "Couldn't stitch the captured shots together.",
-    saveFailed: "Couldn't save the file. The result was copied to the clipboard.",
+    downscaleFailed: "The result was too long for the editor and couldn't be scaled down.",
+    downscaledNotice: (w: number, h: number) =>
+      `The result (${w}×${h}px) was larger than the editor can copy or save, so it was scaled down.`,
     autoNotice: (stopKey: string) =>
       stopKey === ''
         ? 'While auto-scrolling, the pointer keeps returning to the middle of the area. It stitches automatically at the end. To stop early, click Stop on the bar while scrolling pauses (ESC cancels).'
